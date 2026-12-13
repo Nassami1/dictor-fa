@@ -10,6 +10,11 @@
 .rustup-local/
 .cargo-local/
 vendor-deps/
+.mingw-local/
+.mingw.7z
+silence.wav
+jfk.wav
+fa-sample.mp3
 
 # Temporary downloads
 /assets/models/*.tmp
