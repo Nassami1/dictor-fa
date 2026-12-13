@@ -3,14 +3,14 @@ name = "tinyasr-desktop"
 version = "0.3.1"
 edition = "2024"
 license = "GPL-3.0-or-later"
-description = "Dictor — offline Windows and macOS speech-to-text and audio transcription in Rust powered by tinyasr (Zipformer2 en-ru-uk + Silero VAD)"
+description = "Dictor-FA — offline Windows and macOS speech-to-text and audio transcription in Rust powered by tinyasr (Zipformer2 en-fa + Silero VAD)"
 repository = "https://github.com/sefga/dictor-tinyasr"
 readme = "README.md"
-keywords = ["tinyasr", "zipformer", "speech-to-text", "asr", "windows", "macos"]
+keywords = ["tinyasr", "zipformer", "speech-to-text", "asr", "windows", "macos", "persian", "farsi"]
 categories = ["multimedia::audio", "accessibility"]
 
 [[bin]]
-name = "dictor"
+name = "dictor-fa"
 path = "src/main.rs"
 
 [dependencies]
@@ -44,6 +44,7 @@ features = [
     "Win32_Security_Cryptography",
     "Win32_Storage_FileSystem",
     "Win32_System_Com",
+    "Win32_System_Console",
     "Win32_System_DataExchange",
     "Win32_System_LibraryLoader",
     "Win32_System_Memory",

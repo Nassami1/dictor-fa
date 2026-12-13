@@ -6,6 +6,11 @@
 *.rlib
 *.pdb
 
+# Local-only toolchains / vendored deps (offline builds; see fetch_and_vendor.py)
+.rustup-local/
+.cargo-local/
+vendor-deps/
+
 # Temporary downloads
 /assets/models/*.tmp
 

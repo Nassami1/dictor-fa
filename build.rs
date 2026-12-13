@@ -11,7 +11,7 @@ fn main() {
 
     // Проверяем наличие сжатых моделей до этапа компиляции include_bytes!.
     let models_dir = manifest_dir.join("assets").join("models");
-    let required = ["en-ru-uk.tzf.gz", "silero_vad.onnx.gz"];
+    let required = ["en-fa.tzf.gz", "silero_vad.onnx.gz"];
     for file in required {
         let path = models_dir.join(file);
         println!("cargo:rerun-if-changed={}", path.display());

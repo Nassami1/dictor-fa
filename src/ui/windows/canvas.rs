@@ -285,7 +285,7 @@ impl CanvasResources {
                             trim: bool|
              -> Result<IDWriteTextFormat, String> {
                 let face = wide_null("Segoe UI");
-                let locale = wide_null("ru-RU");
+                let locale = wide_null("fa-IR");
                 let fmt = dwrite
                     .CreateTextFormat(
                         PCWSTR(face.as_ptr()),

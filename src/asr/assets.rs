@@ -2,7 +2,7 @@ use std::io::Read;
 
 use flate2::read::GzDecoder;
 
-const EN_RU_UK_TZF_GZ: &[u8] = include_bytes!("../../assets/models/en-ru-uk.tzf.gz");
+const EN_FA_TZF_GZ: &[u8] = include_bytes!("../../assets/models/en-fa.tzf.gz");
 const SILERO_VAD_ONNX_GZ: &[u8] = include_bytes!("../../assets/models/silero_vad.onnx.gz");
 
 pub struct EmbeddedModelBytes {
@@ -12,7 +12,7 @@ pub struct EmbeddedModelBytes {
 
 /// Распаковывает встроенные `.gz` модели в память (полностью офлайн).
 pub fn decompress_embedded_models() -> Result<EmbeddedModelBytes, String> {
-    let asr = gunzip(EN_RU_UK_TZF_GZ, "en-ru-uk.tzf.gz")?;
+    let asr = gunzip(EN_FA_TZF_GZ, "en-fa.tzf.gz")?;
     let vad = gunzip(SILERO_VAD_ONNX_GZ, "silero_vad.onnx.gz")?;
     Ok(EmbeddedModelBytes { asr, vad })
 }

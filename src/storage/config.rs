@@ -11,7 +11,8 @@ use crate::storage::paths;
 pub enum LanguageMode {
     #[serde(alias = "AutoAll", alias = "Uk")]
     Auto,
-    Ru,
+    #[serde(alias = "Ru")]
+    Fa,
     En,
 }
 
@@ -19,29 +20,29 @@ impl LanguageMode {
     /// Коды языков, передаваемые в `tinyasr::Session::new`.
     pub fn tinyasr_langs(self) -> &'static [&'static str] {
         match self {
-            LanguageMode::Auto => &["ru", "en"],
-            LanguageMode::Ru => &["ru"],
+            LanguageMode::Auto => &["fa", "en"],
+            LanguageMode::Fa => &["fa"],
             LanguageMode::En => &["en"],
         }
     }
 
     pub fn start_lang(self) -> &'static str {
         match self {
-            LanguageMode::Auto | LanguageMode::Ru => "ru",
+            LanguageMode::Auto | LanguageMode::Fa => "fa",
             LanguageMode::En => "en",
         }
     }
 
     pub fn label_ru(self) -> &'static str {
         match self {
-            LanguageMode::Auto => "Авто (RU + EN)",
-            LanguageMode::Ru => "Русский (RU)",
+            LanguageMode::Auto => "Auto (FA + EN)",
+            LanguageMode::Fa => "Persian (FA)",
             LanguageMode::En => "English (EN)",
         }
     }
 
     pub fn all() -> [LanguageMode; 3] {
-        [LanguageMode::Auto, LanguageMode::Ru, LanguageMode::En]
+        [LanguageMode::Auto, LanguageMode::Fa, LanguageMode::En]
     }
 }
 
@@ -159,7 +160,7 @@ mod tests {
         let path = temp_path("config.json");
         let mut cfg = UserConfig {
             first_run_completed: true,
-            language_mode: LanguageMode::Ru,
+            language_mode: LanguageMode::Fa,
             sound_cues: false,
             ..Default::default()
         };
@@ -184,8 +185,8 @@ mod tests {
             assert!(!config.sound_cues);
             assert!(config.first_run_completed);
         }
-        assert_eq!(LanguageMode::Auto.tinyasr_langs(), &["ru", "en"]);
-        assert_eq!(LanguageMode::Ru.tinyasr_langs(), &["ru"]);
+        assert_eq!(LanguageMode::Auto.tinyasr_langs(), &["fa", "en"]);
+        assert_eq!(LanguageMode::Fa.tinyasr_langs(), &["fa"]);
         assert_eq!(LanguageMode::En.tinyasr_langs(), &["en"]);
     }
 

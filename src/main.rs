@@ -59,6 +59,26 @@ fn main() {
     }
 
     let args: Vec<String> = std::env::args().collect();
+    // Offline file transcription runs before any GUI/single-instance logic so
+    // `dictor transcribe …` works headless and alongside a running instance.
+    if let Some(cli) = tinyasr_desktop::cli::parse_transcribe_args(&args) {
+        // Release builds set `windows_subsystem = "windows"` (no console):
+        // attach to the caller's console so output is visible.
+        #[cfg(target_os = "windows")]
+        unsafe {
+            use windows::Win32::System::Console::AttachConsole;
+            let _ = AttachConsole(0xFFFFFFFF);
+        }
+        match cli {
+            Ok(transcribe) => {
+                std::process::exit(tinyasr_desktop::cli::run_transcribe(transcribe));
+            }
+            Err(error) => {
+                eprintln!("{error}");
+                std::process::exit(2);
+            }
+        }
+    }
     match parse_cli_mode(&args) {
         Ok(UpdateCliMode::ApplyUpdate(apply_args)) => {
             std::process::exit(run_apply_update_mode(&apply_args));

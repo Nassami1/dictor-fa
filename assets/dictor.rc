@@ -12,9 +12,9 @@ BEGIN
     BEGIN
         BLOCK "040904B0"
         BEGIN
-            VALUE "FileDescription", "Dictor"
-            VALUE "OriginalFilename", "dictor.exe"
-            VALUE "ProductName", "Dictor"
+            VALUE "FileDescription", "Dictor-FA"
+            VALUE "OriginalFilename", "dictor-fa.exe"
+            VALUE "ProductName", "Dictor-FA"
             VALUE "LegalCopyright", "Copyright (C) 2026 Dictor / TinyASR Desktop Contributors (GPL-3.0-or-later)"
             VALUE "FileVersion", "0.3.1"
         END

@@ -68,7 +68,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("tinyasr-draft-{}", std::process::id()));
         let path = dir.join("draft.json");
         let history_path = dir.join("history.json");
-        DraftSession::checkpoint(&path, 3, "Сохранённая фраза.", Some("ru".into())).unwrap();
+        DraftSession::checkpoint(&path, 3, "Сохранённая фраза.", Some("fa".into())).unwrap();
         let mut history = HistoryStore::default();
         assert!(
             DraftSession::recover(&path, &mut history, |_| Err(io::Error::other(

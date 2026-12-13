@@ -55,7 +55,7 @@ pub struct AsrEngine {
 }
 
 impl AsrEngine {
-    /// Загружает встроенные в `.exe` модели `en-ru-uk` и `Silero VAD` в память.
+    /// Загружает встроенные в `.exe` модели `en-fa` и `Silero VAD` в память.
     pub fn load_embedded() -> Result<Self, String> {
         let bytes = decompress_embedded_models()?;
         let mut models = Models::load(Files {

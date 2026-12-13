@@ -13,12 +13,12 @@ use tinyasr_desktop::storage::recordings::{Recording, RecordingWriter};
 use tinyasr_desktop::{Event, Options, Session};
 
 #[test]
-fn embedded_en_ru_uk_model_loads_and_processes_silence_cleanly() {
+fn embedded_en_fa_model_loads_and_processes_silence_cleanly() {
     let engine = AsrEngine::load_embedded().expect("embedded tinyasr model should load");
     let langs = engine.models().langs();
-    assert!(langs.contains(&"ru"));
+    assert!(langs.contains(&"fa"));
     assert!(langs.contains(&"en"));
-    assert!(langs.contains(&"uk"));
+    assert_eq!(langs.len(), 2);
 
     let mut session = Session::new(
         engine.models(),
@@ -84,7 +84,7 @@ fn import_handles_stereo_wav_cancel_and_invalid_file() {
     let import = |path, cancelled| {
         worker.send(AsrCommand::TranscribeFile {
             path,
-            language: LanguageMode::Ru,
+            language: LanguageMode::Fa,
             cancel: Arc::new(AtomicBool::new(cancelled)),
         });
         loop {
@@ -129,7 +129,7 @@ fn offline_file_import_recognizes_speech_across_formats() {
         let before = std::fs::read(&path).unwrap();
         worker.send(AsrCommand::TranscribeFile {
             path: path.clone(),
-            language: LanguageMode::Ru,
+            language: LanguageMode::Fa,
             cancel: Arc::new(AtomicBool::new(false)),
         });
         loop {
@@ -166,7 +166,7 @@ fn embedded_worker_streams_and_finalizes_speech() {
         .map(|pair| f32::from(i16::from_le_bytes([pair[0], pair[1]])) / 32768.0)
         .collect();
     let language_mode = match std::env::var("TINYASR_TEST_LANGUAGE").as_deref() {
-        Ok("ru") => LanguageMode::Ru,
+        Ok("fa") => LanguageMode::Fa,
         Ok("en") => LanguageMode::En,
         _ => LanguageMode::Auto,
     };
@@ -254,7 +254,7 @@ fn concurrent_file_import_and_dictation_do_not_block_each_other() {
     let cancel_first = Arc::new(AtomicBool::new(false));
     worker.send(AsrCommand::TranscribeFile {
         path: long_wav.clone(),
-        language: LanguageMode::Ru,
+        language: LanguageMode::Fa,
         cancel: cancel_first,
     });
 
@@ -302,12 +302,12 @@ fn concurrent_file_import_and_dictation_do_not_block_each_other() {
     let cancel_second = Arc::new(AtomicBool::new(false));
     worker.send(AsrCommand::TranscribeFile {
         path: long_wav.clone(),
-        language: LanguageMode::Ru,
+        language: LanguageMode::Fa,
         cancel: cancel_second.clone(),
     });
     worker.send(AsrCommand::TranscribeFile {
         path: short_wav.clone(),
-        language: LanguageMode::Ru,
+        language: LanguageMode::Fa,
         cancel: Arc::new(AtomicBool::new(false)),
     });
 
@@ -331,7 +331,7 @@ fn concurrent_file_import_and_dictation_do_not_block_each_other() {
 
     worker.send(AsrCommand::TranscribeFile {
         path: short_wav.clone(),
-        language: LanguageMode::Ru,
+        language: LanguageMode::Fa,
         cancel: Arc::new(AtomicBool::new(false)),
     });
     loop {
@@ -363,7 +363,7 @@ fn concurrent_file_import_and_dictation_do_not_block_each_other() {
     });
     worker.send(AsrCommand::TranscribeFile {
         path: short_wav,
-        language: LanguageMode::Ru,
+        language: LanguageMode::Fa,
         cancel: Arc::new(AtomicBool::new(false)),
     });
 

@@ -15,14 +15,109 @@ use super::formatting::append_words;
 use super::worker::speech_session;
 use crate::audio::resample::Resampler16k;
 use crate::storage::config::LanguageMode;
+use tinyasr::Word;
 
-pub(super) fn transcribe(
+fn language_mode_for(code: &str) -> LanguageMode {
+    match code.to_ascii_lowercase().as_str() {
+        "en" => LanguageMode::En,
+        "fa" => LanguageMode::Fa,
+        _ => LanguageMode::Auto,
+    }
+}
+
+/// Transcribes `path` and returns committed words with timings (for `--srt`).
+/// `low_cpu`: mirror of the import worker (`Some` reuses its default); `None`
+/// keeps the pre-fork behaviour of the worker's own default.
+pub(crate) fn transcribe_with_words(
+    models: &Models,
+    path: &Path,
+    lang: Option<&str>,
+    srt: bool,
+    low_cpu: Option<bool>,
+) -> Result<String, String> {
+    let language = lang.map_or(LanguageMode::Auto, language_mode_for);
+    let low_cpu = low_cpu.unwrap_or(models_low_cpu_default());
+    let cancel = AtomicBool::new(false);
+    let mut words: Vec<Word> = Vec::new();
+    let words_out = transcribe_words(models, path, language, low_cpu, &cancel, &mut words)?;
+    if words_out.is_none() {
+        return Err("Распознавание отменено.".into());
+    }
+    if srt {
+        Ok(format_srt(&words))
+    } else {
+        let mut text = String::new();
+        let mut has_any = false;
+        append_words(&mut text, &mut has_any, &words);
+        Ok(text)
+    }
+}
+
+fn models_low_cpu_default() -> bool {
+    // Same heuristic as the import worker: weak machines (<=4 cores) save CPU.
+    super::engine::AsrCpuProfile::detect().low_cpu
+}
+
+/// Formats committed `tinyasr` words as SubRip (sequential 1-based cue numbers).
+fn format_srt(words: &[Word]) -> String {
+    fn stamp(t: f32) -> String {
+        let ms = (t.max(0.0) * 1000.0).round() as u64;
+        format!(
+            "{:02}:{:02}:{:02},{:03}",
+            ms / 3_600_000,
+            ms / 60_000 % 60,
+            ms / 1_000 % 60,
+            ms % 1_000
+        )
+    }
+    let mut out = String::new();
+    for (i, w) in words.iter().enumerate() {
+        // shortcut: cues can overlap on zero-length words; keep order, clamp end.
+        let end = w.end.max(w.start + 0.04);
+        out.push_str(&format!(
+            "{}\n{} --> {}\n{}\n\n",
+            i + 1,
+            stamp(w.start),
+            stamp(end),
+            w.text
+        ));
+    }
+    out
+}
+
+fn transcribe_words(
+    models: &Models,
+    path: &Path,
+    language: LanguageMode,
+    low_cpu: bool,
+    cancel: &AtomicBool,
+    words: &mut Vec<Word>,
+) -> Result<Option<String>, String> {
+    transcribe_impl(models, path, language, low_cpu, cancel, |_| {}, Some(words))
+}
+
+pub(crate) fn transcribe(
     models: &Models,
     path: &Path,
     language: LanguageMode,
     low_cpu: bool,
     cancel: &AtomicBool,
     progress: impl Fn(u32),
+) -> Result<Option<String>, String> {
+    transcribe_impl(
+        models, path, language, low_cpu, cancel, progress, None,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn transcribe_impl(
+    models: &Models,
+    path: &Path,
+    language: LanguageMode,
+    low_cpu: bool,
+    cancel: &AtomicBool,
+    progress: impl Fn(u32),
+    mut words_out: Option<&mut Vec<Word>>,
 ) -> Result<Option<String>, String> {
     if cancel.load(Ordering::Acquire) {
         return Ok(None);
@@ -64,6 +159,9 @@ pub(super) fn transcribe(
         for event in events {
             if let Event::Commit(words) = event {
                 append_words(&mut result, &mut has_words, &words);
+                if let Some(out) = words_out.as_mut() {
+                    out.extend(words);
+                }
             }
         }
     };

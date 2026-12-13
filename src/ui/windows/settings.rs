@@ -842,7 +842,7 @@ fn paint_settings(st: &mut SettingsState) {
         );
         let lang_labels = [
             language_segment_label(LanguageMode::Auto),
-            language_segment_label(LanguageMode::Ru),
+            language_segment_label(LanguageMode::Fa),
             language_segment_label(LanguageMode::En),
         ];
         let lang_idx = LanguageMode::all()

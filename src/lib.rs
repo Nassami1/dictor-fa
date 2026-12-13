@@ -1,6 +1,7 @@
 pub mod app;
 pub mod asr;
 pub mod audio;
+pub mod cli;
 pub mod clipboard;
 pub mod hotkey;
 pub mod storage;

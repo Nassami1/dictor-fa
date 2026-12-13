@@ -124,7 +124,7 @@ where
     #[cfg(not(any(target_os = "windows", target_os = "macos")))]
     let (staged_app_path, target_path) = (
         artifact_path.clone(),
-        std::env::current_exe().unwrap_or_else(|_| PathBuf::from("dictor")),
+        std::env::current_exe().unwrap_or_else(|_| PathBuf::from("dictor-fa")),
     );
 
     Ok(StagedUpdate {
@@ -677,7 +677,7 @@ mod windows_imp {
             .target
             .file_name()
             .and_then(|n| n.to_str())
-            .unwrap_or("dictor.exe");
+            .unwrap_or("dictor-fa.exe");
         let bak_path = target_dir.join(format!("{file_name}.bak"));
 
         apply_and_verify_with_launcher(&args.target, &args.staged, &bak_path, |new_exe| {

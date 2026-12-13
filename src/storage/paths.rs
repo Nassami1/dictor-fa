@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-const APP_DIR_NAME: &str = "TinyASR Desktop";
+const APP_DIR_NAME: &str = "TinyASR-FA";
 static NEXT_TEMP_FILE: AtomicU64 = AtomicU64::new(0);
 
 /// Возвращает каталог хранения пользовательских данных.

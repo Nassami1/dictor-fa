@@ -1,0 +1,73 @@
+name: windows-build
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: stable
+          components: clippy
+      # Models are committed under assets/models (see scripts/fetch-models.ps1
+      # for refreshing them from upstream tinyasr); just verify presence here
+      # so a bad checkout fails fast instead of mid-build in build.rs.
+      - name: Verify models
+        shell: pwsh
+        run: |
+          foreach ($f in @("assets/models/en-fa.tzf.gz", "assets/models/silero_vad.onnx.gz")) {
+            if (-not (Test-Path $f)) { throw "missing $f — run scripts/fetch-models.ps1" }
+          }
+          Get-Item assets/models/*.gz | ForEach-Object { Write-Host "$($_.Name) $($_.Length) bytes" }
+      - name: Check
+        run: cargo check --locked
+      - name: Clippy
+        run: cargo clippy --no-deps --locked -- -D warnings
+      - name: Build (static CRT)
+        run: cargo build --release --locked
+        env:
+          RUSTFLAGS: "-C target-feature=+crt-static"
+      - name: CLI smoke (silence transcribes to empty)
+        shell: pwsh
+        run: |
+          # 1.5s of 16 kHz mono silence must exit 0 with empty output.
+          python -c "import wave; w=wave.open('silence.wav','wb'); w.setnchannels(1); w.setsampwidth(2); w.setframerate(16000); w.writeframes(bytes(48000)); w.close()"
+          $out = & "target/release/dictor-fa.exe" transcribe silence.wav --lang fa
+          if ($LASTEXITCODE -ne 0) { throw "transcribe exited $LASTEXITCODE" }
+          if ($out.Trim() -ne "") { throw "expected empty transcript, got: $out" }
+          $out = & "target/release/dictor-fa.exe" transcribe silence.wav --lang fa --srt
+          if ($LASTEXITCODE -ne 0) { throw "transcribe --srt exited $LASTEXITCODE" }
+          if ($out.Trim() -ne "") { throw "expected empty SRT, got: $out" }
+          Write-Host "transcribe CLI smoke passed"
+      - name: Upload exe
+        uses: actions/upload-artifact@v4
+        with:
+          name: dictor-fa-windows-x64
+          path: target/release/dictor-fa.exe
+
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dictor-fa-windows-x64
+          path: release-assets
+      - name: Prepare checksums and license
+        shell: pwsh
+        run: |
+          Copy-Item LICENSE, NOTICE -Destination release-assets/
+          Push-Location release-assets
+          (Get-FileHash dictor-fa.exe -Algorithm SHA256).Hash + "  dictor-fa.exe" | Out-File SHA256SUMS.txt -Encoding ascii
+          Get-Content SHA256SUMS.txt
+          Pop-Location
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release-assets/*

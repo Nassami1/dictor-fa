@@ -262,7 +262,7 @@ pub fn trigger_mode_segment_label(mode: TriggerMode) -> &'static str {
 pub fn language_segment_label(lang: LanguageMode) -> &'static str {
     match lang {
         LanguageMode::Auto => "Авто",
-        LanguageMode::Ru => "RU",
+        LanguageMode::Fa => "FA",
         LanguageMode::En => "EN",
     }
 }
@@ -344,6 +344,6 @@ mod tests {
     #[test]
     fn segment_labels_cover_all_variants() {
         assert_eq!(TriggerMode::all().map(trigger_mode_segment_label).len(), 3);
-        assert_eq!(LanguageMode::all().map(language_segment_label), ["Авто", "RU", "EN"]);
+        assert_eq!(LanguageMode::all().map(language_segment_label), ["Авто", "FA", "EN"]);
     }
 }

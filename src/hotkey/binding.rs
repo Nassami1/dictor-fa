@@ -148,8 +148,10 @@ impl Default for HotkeyBinding {
         }
         #[cfg(not(target_os = "macos"))]
         {
+            // Hold Right Ctrl to talk, release to commit. Next to arrows-free
+            // main block, virtually unused by apps: safe global push-to-talk.
             Self {
-                modifiers: vec![ModifierKey::LCtrl, ModifierKey::LWin],
+                modifiers: vec![ModifierKey::RCtrl],
                 key: None,
             }
         }
@@ -178,7 +180,7 @@ impl HotkeyBinding {
             #[cfg(target_os = "macos")]
             return "Option + Command (⌥ + ⌘)".into();
             #[cfg(not(target_os = "macos"))]
-            return "Ctrl + Win".into();
+            return "Right Ctrl".into();
         }
         let mut parts: Vec<String> = self
             .modifiers
@@ -384,7 +386,7 @@ mod tests {
         #[cfg(target_os = "macos")]
         assert_eq!(b.display_label(), "Option + Command (⌥ + ⌘)");
         #[cfg(not(target_os = "macos"))]
-        assert_eq!(b.display_label(), "Ctrl + Win");
+        assert_eq!(b.display_label(), "Right Ctrl");
     }
 
     #[test]

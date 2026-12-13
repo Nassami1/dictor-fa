@@ -95,7 +95,7 @@ mod tests {
         assert!(store.items.is_empty());
 
         for i in 1..=15 {
-            assert!(store.push_phrase(&format!("Фраза {i}"), Some("ru".into())));
+            assert!(store.push_phrase(&format!("Фраза {i}"), Some("fa".into())));
         }
         assert_eq!(store.items.len(), MAX_HISTORY_ITEMS);
         assert_eq!(store.items[0].text, "Фраза 15");
@@ -114,7 +114,7 @@ mod tests {
         let path = dir.join("history.json");
 
         let mut store = HistoryStore::default();
-        store.push_phrase("Привет мир.", Some("ru".into()));
+        store.push_phrase("Привет мир.", Some("fa".into()));
         store.save_to(&path).expect("save history");
 
         let loaded = HistoryStore::load_from(&path);

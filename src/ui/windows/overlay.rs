@@ -141,7 +141,7 @@ impl OverlayWindow {
                 .map_err(|e| format!("DWriteCreateFactory failed: {e}"))?;
 
             let font_name = wide_null("Segoe UI");
-            let locale = wide_null("ru-RU");
+            let locale = wide_null("fa-IR");
 
             let text_format = dwrite
                 .CreateTextFormat(

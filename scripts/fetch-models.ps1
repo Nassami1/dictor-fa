@@ -1,4 +1,4 @@
-﻿[CmdletBinding()]
+[CmdletBinding()]
 param(
     [switch]$Force
 )
@@ -52,8 +52,8 @@ function Get-Asset {
     Move-Item -LiteralPath $tmp -Destination $Destination -Force
 }
 
-# 1. Модели (только en-ru-uk и silero_vad)
-Get-Asset -RelativeUrl 'models/en-ru-uk.tzf.gz' -Destination (Join-Path $ModelsDir 'en-ru-uk.tzf.gz') -ExpectedMinBytes 30000000
+# 1. Модели (только en-fa и silero_vad)
+Get-Asset -RelativeUrl 'models/en-fa.tzf.gz' -Destination (Join-Path $ModelsDir 'en-fa.tzf.gz') -ExpectedMinBytes 29000000
 Get-Asset -RelativeUrl 'models/silero_vad.onnx.gz' -Destination (Join-Path $ModelsDir 'silero_vad.onnx.gz') -ExpectedMinBytes 1000000
 
 # 2. Исходный код библиотеки tinyasr (zero dependencies, GPL-3.0-or-later)
@@ -81,4 +81,4 @@ foreach ($file in $srcFiles) {
     Get-Asset -RelativeUrl "src/$file" -Destination (Join-Path $VendorSrcDir $file)
 }
 
-Write-Host "Done: tinyasr ($TinyAsrCommit) and en-ru-uk models are ready."
+Write-Host "Done: tinyasr ($TinyAsrCommit) and en-fa models are ready."

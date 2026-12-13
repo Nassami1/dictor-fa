@@ -42,7 +42,7 @@ pub fn current_version() -> SemVer {
 pub fn current_asset_name() -> &'static str {
     #[cfg(target_os = "windows")]
     {
-        "dictor.exe"
+        "dictor-fa.exe"
     }
     #[cfg(target_os = "macos")]
     {
@@ -50,7 +50,7 @@ pub fn current_asset_name() -> &'static str {
     }
     #[cfg(not(any(target_os = "windows", target_os = "macos")))]
     {
-        "dictor"
+        "dictor-fa"
     }
 }
 
