@@ -58,10 +58,17 @@ pub enum SettingsAction {
     CheckUpdates,
     InstallUpdate,
     OpenReleaseNotes,
+    /// In-app DICTATE NOW hold button: true = mouse-down (start), false = up (stop).
+    DictateHold(bool),
+    /// Copy the dictated text (coordinator uses copy_text_to_clipboard).
+    DictateCopy,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum ControlId {
+    DictateBtn,
+    DictateCopyBtn,
+    DictateClearBtn,
     HotkeyBtn,
     ModeSeg(usize),
     LangSeg(usize),
@@ -83,6 +90,12 @@ struct SettingsLayout {
     header_badge: RectF,
     header_title: RectF,
     header_sub: RectF,
+    card_dictate: RectF,
+    btn_dictate: RectF,
+    dictate_box: RectF,
+    dictate_status: RectF,
+    btn_dictate_copy: RectF,
+    btn_dictate_clear: RectF,
     card_dictation: RectF,
     keycaps_max_right: f32,
     keycaps_start_x: f32,
@@ -107,57 +120,78 @@ struct SettingsLayout {
     btn_minimize: RectF,
 }
 
+/// Extra vertical space consumed by the DICTATE NOW card (task §1).
+const DICTATE_SHIFT: f32 = 128.0;
+
 fn compute_settings_layout() -> SettingsLayout {
     let w = SettingsLayoutMetrics::WIDTH;
     let pad = SettingsLayoutMetrics::PAD_X;
     let cw = w - pad * 2.0; // 428.0
     let inner_x = pad + 12.0;
     let inner_w = cw - 24.0; // 404.0
+    let sh = DICTATE_SHIFT;
 
     SettingsLayout {
         header_badge: RectF::xywh(pad, 14.0, 32.0, 32.0),
         header_title: RectF::xywh(pad + 42.0, 11.0, cw - 42.0, 20.0),
         header_sub: RectF::xywh(pad + 42.0, 31.0, cw - 42.0, 16.0),
 
-        card_dictation: RectF::xywh(pad, 58.0, cw, 148.0),
+        // DICTATE NOW card (top): hold button + transcript box + copy/clear + status.
+        card_dictate: RectF::xywh(pad, 56.0, cw, 120.0),
+        btn_dictate: RectF::xywh(inner_x, 84.0, 150.0, 34.0),
+        btn_dictate_copy: RectF::xywh(inner_x + inner_w - 168.0, 84.0, 80.0, 34.0),
+        btn_dictate_clear: RectF::xywh(inner_x + inner_w - 80.0, 84.0, 80.0, 34.0),
+        dictate_box: RectF::xywh(inner_x, 124.0, inner_w, 34.0),
+        dictate_status: RectF::xywh(inner_x, 162.0, inner_w, 14.0),
+
+        card_dictation: RectF::xywh(pad, 58.0 + sh, cw, 148.0),
         keycaps_start_x: inner_x + 74.0,
-        keycaps_cy: 102.0,
+        keycaps_cy: 102.0 + sh,
         keycaps_max_right: inner_x + inner_w - 104.0,
-        btn_hotkey: RectF::xywh(inner_x + inner_w - 98.0, 88.0, 98.0, 28.0),
-        seg_mode: RectF::xywh(inner_x + 74.0, 124.0, inner_w - 74.0, 30.0),
-        seg_lang: RectF::xywh(inner_x + 74.0, 162.0, inner_w - 74.0, 30.0),
+        btn_hotkey: RectF::xywh(inner_x + inner_w - 98.0, 88.0 + sh, 98.0, 28.0),
+        seg_mode: RectF::xywh(inner_x + 74.0, 124.0 + sh, inner_w - 74.0, 30.0),
+        seg_lang: RectF::xywh(inner_x + 74.0, 162.0 + sh, inner_w - 74.0, 30.0),
 
-        card_mic: RectF::xywh(pad, 216.0, cw, 98.0),
-        mic_selector: RectF::xywh(inner_x, 244.0, inner_w, 30.0),
-        vu_meter: RectF::xywh(inner_x + 62.0, 287.0, inner_w - 166.0, 10.0),
-        btn_mic_test: RectF::xywh(inner_x + inner_w - 96.0, 280.0, 96.0, 26.0),
+        card_mic: RectF::xywh(pad, 216.0 + sh, cw, 98.0),
+        mic_selector: RectF::xywh(inner_x, 244.0 + sh, inner_w, 30.0),
+        vu_meter: RectF::xywh(inner_x + 62.0, 287.0 + sh, inner_w - 166.0, 10.0),
+        btn_mic_test: RectF::xywh(inner_x + inner_w - 96.0, 280.0 + sh, 96.0, 26.0),
 
-        card_system: RectF::xywh(pad, 324.0, cw, 166.0),
+        card_system: RectF::xywh(pad, 324.0 + sh, cw, 166.0),
         switch_rows: [
-            RectF::xywh(inner_x, 354.0, inner_w, 25.0),
-            RectF::xywh(inner_x, 379.0, inner_w, 25.0),
-            RectF::xywh(inner_x, 404.0, inner_w, 25.0),
-            RectF::xywh(inner_x, 429.0, inner_w, 25.0),
+            RectF::xywh(inner_x, 354.0 + sh, inner_w, 25.0),
+            RectF::xywh(inner_x, 379.0 + sh, inner_w, 25.0),
+            RectF::xywh(inner_x, 404.0 + sh, inner_w, 25.0),
+            RectF::xywh(inner_x, 429.0 + sh, inner_w, 25.0),
         ],
         switches: [
-            RectF::xywh(inner_x + inner_w - 38.0, 356.5, 38.0, 20.0),
-            RectF::xywh(inner_x + inner_w - 38.0, 381.5, 38.0, 20.0),
-            RectF::xywh(inner_x + inner_w - 38.0, 406.5, 38.0, 20.0),
-            RectF::xywh(inner_x + inner_w - 38.0, 431.5, 38.0, 20.0),
+            RectF::xywh(inner_x + inner_w - 38.0, 356.5 + sh, 38.0, 20.0),
+            RectF::xywh(inner_x + inner_w - 38.0, 381.5 + sh, 38.0, 20.0),
+            RectF::xywh(inner_x + inner_w - 38.0, 406.5 + sh, 38.0, 20.0),
+            RectF::xywh(inner_x + inner_w - 38.0, 431.5 + sh, 38.0, 20.0),
         ],
-        divider_y: 458.0,
-        update_status: RectF::xywh(inner_x, 463.0, 224.0, 20.0),
-        update_progress: RectF::xywh(inner_x, 483.0, 224.0, 3.5),
-        btn_update: RectF::xywh(inner_x + inner_w - 172.0, 462.0, 90.0, 22.0),
-        btn_release_notes: RectF::xywh(inner_x + inner_w - 78.0, 462.0, 78.0, 22.0),
+        divider_y: 458.0 + sh,
+        update_status: RectF::xywh(inner_x, 463.0 + sh, 224.0, 20.0),
+        update_progress: RectF::xywh(inner_x, 483.0 + sh, 224.0, 3.5),
+        btn_update: RectF::xywh(inner_x + inner_w - 172.0, 462.0 + sh, 90.0, 22.0),
+        btn_release_notes: RectF::xywh(inner_x + inner_w - 78.0, 462.0 + sh, 78.0, 22.0),
 
-        btn_import: RectF::xywh(pad, 498.0, 168.0, 32.0),
-        btn_exit: RectF::xywh(w - pad - 208.0, 498.0, 92.0, 32.0),
-        btn_minimize: RectF::xywh(w - pad - 108.0, 498.0, 108.0, 32.0),
+        btn_import: RectF::xywh(pad, 498.0 + sh, 168.0, 32.0),
+        btn_exit: RectF::xywh(w - pad - 208.0, 498.0 + sh, 92.0, 32.0),
+        btn_minimize: RectF::xywh(w - pad - 108.0, 498.0 + sh, 108.0, 32.0),
     }
 }
 
 fn hit_test_layout(layout: &SettingsLayout, x: f32, y: f32) -> Option<ControlId> {
+    if layout.btn_dictate.contains(x, y) {
+        return Some(ControlId::DictateBtn);
+    }
+    if layout.btn_dictate_copy.contains(x, y) {
+        return Some(ControlId::DictateCopyBtn);
+    }
+    if layout.btn_dictate_clear.contains(x, y) {
+        return Some(ControlId::DictateClearBtn);
+    }
     if layout.btn_hotkey.contains(x, y) {
         return Some(ControlId::HotkeyBtn);
     }
@@ -206,7 +240,10 @@ fn hit_test_layout(layout: &SettingsLayout, x: f32, y: f32) -> Option<ControlId>
     None
 }
 
-const FOCUS_ORDER: [ControlId; 12] = [
+const FOCUS_ORDER: [ControlId; 15] = [
+    ControlId::DictateBtn,
+    ControlId::DictateCopyBtn,
+    ControlId::DictateClearBtn,
     ControlId::HotkeyBtn,
     ControlId::ModeSeg(0),
     ControlId::LangSeg(0),
@@ -244,6 +281,11 @@ struct SettingsState {
     capture_any_key_down: bool,
     update_status: UpdateStatus,
     action_tx: Sender<SettingsAction>,
+
+    // DICTATE NOW box state.
+    dictate_text: String,
+    dictate_status: String,
+    dictate_holding: bool,
 
     hovered: Option<ControlId>,
     pressed: Option<ControlId>,
@@ -370,6 +412,9 @@ impl SettingsWindow {
                 capture_any_key_down: false,
                 update_status: UpdateStatus::Idle,
                 action_tx,
+                dictate_text: String::new(),
+                dictate_status: String::new(),
+                dictate_holding: false,
                 hovered: None,
                 pressed: None,
                 focused: None,
@@ -450,6 +495,34 @@ impl SettingsWindow {
         let mut st = self.state.borrow_mut();
         st.update_status = status.clone();
         st.invalidate();
+    }
+
+    /// Live partial transcript into the DICTATE NOW box (task §4).
+    pub fn set_dictate_partial(&self, text: &str) {
+        let mut st = self.state.borrow_mut();
+        st.dictate_text = text.to_string();
+        st.dictate_status = "Listening...".to_string();
+        st.invalidate();
+    }
+
+    /// Beam-4 final transcript replaces the partial (task §4).
+    pub fn set_dictate_final(&self, text: &str) {
+        let mut st = self.state.borrow_mut();
+        st.dictate_text = text.to_string();
+        st.dictate_status = "Writing... done".to_string();
+        st.dictate_holding = false;
+        st.invalidate();
+    }
+
+    pub fn set_dictate_status(&self, status: &str) {
+        let mut st = self.state.borrow_mut();
+        st.dictate_status = status.to_string();
+        st.dictate_holding = false;
+        st.invalidate();
+    }
+
+    pub fn dictate_text(&self) -> String {
+        self.state.borrow().dictate_text.clone()
     }
 
     fn stop_capture_and_test(&self) {
@@ -606,6 +679,29 @@ fn show_mic_popup_menu(st: &mut SettingsState) {
 
 fn activate_control(st: &mut SettingsState, id: ControlId) {
     match id {
+        // Keyboard activation of Hold-to-Talk toggles a hold cycle.
+        ControlId::DictateBtn => {
+            if !st.dictate_holding {
+                st.dictate_holding = true;
+                st.dictate_status = "Listening...".to_string();
+                let _ = st.action_tx.send(SettingsAction::DictateHold(true));
+            } else {
+                st.dictate_holding = false;
+                st.dictate_status = "Writing...".to_string();
+                let _ = st.action_tx.send(SettingsAction::DictateHold(false));
+            }
+            st.invalidate();
+        }
+        ControlId::DictateCopyBtn => {
+            if !st.dictate_text.trim().is_empty() {
+                let _ = st.action_tx.send(SettingsAction::DictateCopy);
+            }
+        }
+        ControlId::DictateClearBtn => {
+            st.dictate_text.clear();
+            st.dictate_status.clear();
+            st.invalidate();
+        }
         ControlId::HotkeyBtn => {
             if !st.capturing_hotkey {
                 st.capturing_hotkey = true;
@@ -761,6 +857,76 @@ fn paint_settings(st: &mut SettingsState) {
             )
         };
         draw_text(rt, &sub, &res.fmt_caption, l.header_sub, p.text_secondary);
+
+        // DICTATE NOW card (in-app dictation, bypasses hotkey/tray — task §1-2)
+        draw_card(rt, l.card_dictate, SettingsLayoutMetrics::CARD_RADIUS, &p);
+        let sec0 = RectF::xywh(l.card_dictate.left + 12.0, l.card_dictate.top + 8.0, 200.0, 16.0);
+        draw_text(rt, "DICTATE NOW", &res.fmt_section, sec0, p.text_secondary);
+
+        draw_button(
+            rt,
+            res,
+            l.btn_dictate,
+            if st.dictate_holding { "Listening..." } else { "Hold to Talk" },
+            ButtonStyle::Primary,
+            st.hovered == Some(ControlId::DictateBtn),
+            st.focused == Some(ControlId::DictateBtn),
+            false,
+            None,
+            &p,
+        );
+        draw_button(
+            rt,
+            res,
+            l.btn_dictate_copy,
+            "Copy",
+            ButtonStyle::Secondary,
+            st.hovered == Some(ControlId::DictateCopyBtn),
+            st.focused == Some(ControlId::DictateCopyBtn),
+            st.dictate_text.trim().is_empty() || st.dictate_holding,
+            None,
+            &p,
+        );
+        draw_button(
+            rt,
+            res,
+            l.btn_dictate_clear,
+            "Clear",
+            ButtonStyle::Secondary,
+            st.hovered == Some(ControlId::DictateClearBtn),
+            st.focused == Some(ControlId::DictateClearBtn),
+            false,
+            None,
+            &p,
+        );
+
+        // Transcript box (readonly display, wrapped text)
+        if let Some(box_brush) = brush(rt, p.subtle_bg) {
+            rt.FillRoundedRectangle(&l.dictate_box.rounded(6.0), &box_brush);
+        }
+        if let Some(border_brush) = brush(rt, p.border) {
+            rt.DrawRoundedRectangle(&l.dictate_box.rounded(6.0), &border_brush, 1.0, None);
+        }
+        let box_text = if st.dictate_text.trim().is_empty() {
+            "Hold the button and speak Persian...".to_string()
+        } else {
+            st.dictate_text.clone()
+        };
+        let box_col = if st.dictate_text.trim().is_empty() {
+            p.text_muted
+        } else {
+            p.text_primary
+        };
+        draw_text(
+            rt,
+            &box_text,
+            &res.fmt_body,
+            RectF::xywh(l.dictate_box.left + 8.0, l.dictate_box.top + 4.0, l.dictate_box.width() - 16.0, l.dictate_box.height() - 8.0),
+            box_col,
+        );
+        if !st.dictate_status.is_empty() {
+            draw_text(rt, &st.dictate_status, &res.fmt_caption, l.dictate_status, p.text_secondary);
+        }
 
         // Карточка 1: Диктовка
         draw_card(rt, l.card_dictation, SettingsLayoutMetrics::CARD_RADIUS, &p);
@@ -1161,6 +1327,13 @@ unsafe extern "system" fn settings_wnd_proc(
                         st.pressed = None;
                         st.invalidate();
                     }
+                    // Safety: leaving the window while holding stops dictation.
+                    if st.dictate_holding {
+                        st.dictate_holding = false;
+                        st.dictate_status = "Writing...".to_string();
+                        let _ = st.action_tx.send(SettingsAction::DictateHold(false));
+                        st.invalidate();
+                    }
                 }
                 LRESULT(0)
             }
@@ -1171,6 +1344,12 @@ unsafe extern "system" fn settings_wnd_proc(
                     let (x, y) = dip_coords(lparam, st.dpi);
                     st.pressed = hit_test_layout(&st.layout, x, y);
                     st.focused = st.pressed;
+                    // Hold-to-Talk: mouse-down starts immediately (task §2).
+                    if st.pressed == Some(ControlId::DictateBtn) && !st.dictate_holding {
+                        st.dictate_holding = true;
+                        st.dictate_status = "Listening...".to_string();
+                        let _ = st.action_tx.send(SettingsAction::DictateHold(true));
+                    }
                     st.invalidate();
                 }
                 LRESULT(0)
@@ -1182,6 +1361,14 @@ unsafe extern "system" fn settings_wnd_proc(
                     let (x, y) = dip_coords(lparam, st.dpi);
                     let released = hit_test_layout(&st.layout, x, y);
                     let pressed = st.pressed.take();
+                    // Hold-to-Talk: any mouse-up ends the hold (task §2).
+                    if st.dictate_holding {
+                        st.dictate_holding = false;
+                        st.dictate_status = "Writing...".to_string();
+                        let _ = st.action_tx.send(SettingsAction::DictateHold(false));
+                        st.invalidate();
+                        return LRESULT(0);
+                    }
                     if let (Some(p_id), Some(r_id)) = (pressed, released)
                         && p_id == r_id
                     {

@@ -156,7 +156,8 @@ pub struct SettingsLayoutMetrics;
 
 impl SettingsLayoutMetrics {
     pub const WIDTH: f32 = 460.0;
-    pub const HEIGHT: f32 = 544.0;
+    /// Includes the DICTATE NOW card (Windows Settings, top section).
+    pub const HEIGHT: f32 = 672.0;
     pub const PAD_X: f32 = 16.0;
     pub const PAD_Y: f32 = 14.0;
     pub const CARD_GAP: f32 = 10.0;

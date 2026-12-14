@@ -160,6 +160,9 @@ pub(crate) struct AppCoordinator {
     active_session_id: u64,
     active_cancel_flag: Option<Arc<AtomicBool>>,
     active_recording: Option<Arc<Recording>>,
+    /// True while the in-app DICTATE NOW box owns the current session:
+    /// no paste target, works while paused, results go to the Settings box.
+    box_session: bool,
     capture_started_at: Option<Instant>,
     capture_target: Option<WindowTarget>,
     draft_path: Option<PathBuf>,
@@ -317,6 +320,7 @@ impl AppCoordinator {
             active_session_id: 0,
             active_cancel_flag: None,
             active_recording: None,
+            box_session: false,
             capture_started_at: None,
             capture_target: None,
             draft_path,
@@ -588,6 +592,29 @@ impl AppCoordinator {
         self.set_tray_state();
     }
 
+    /// DICTATE NOW box: button down. Works while paused, without tray/hook,
+    /// without any foreground-window requirement (task §3).
+    fn start_dictation_box(&mut self) {
+        if self.state != DictationState::Idle {
+            return;
+        }
+        log_event(LogLevel::Info, "dictate-box", "hold started (button)");
+        self.stop_mic_test();
+        self.box_session = true;
+        self.start_dictation();
+        // Box mode never pastes into another app: drop the capture target.
+        self.capture_target = None;
+    }
+
+    /// DICTATE NOW box: button up. Finalize into the box (no paste).
+    fn stop_dictation_box(&mut self) {
+        log_event(LogLevel::Info, "dictate-box", "hold released (button)");
+        if self.state == DictationState::Capturing {
+            self.stop_capture(None, false);
+            chime::play_stop(self.config.sound_cues);
+        }
+    }
+
     fn on_hotkey_command(&mut self, cmd: HotkeyCommand) {
         match cmd {
             HotkeyCommand::StartRecording if !self.paused && self.state == DictationState::Idle => {
@@ -623,16 +650,32 @@ impl AppCoordinator {
     }
 
     fn start_dictation(&mut self) {
-        let result = recordings::folder()
-            .map_err(|error| error.to_string())
-            .and_then(|folder| {
-                let recording = Recording::new(&folder);
-                let audio = AudioCaptureHandle::start(
-                    self.config.input_device_id.clone(),
-                    Some(recording.clone()),
-                )?;
-                Ok((recording, audio))
-            });
+        // %TEMP% fallback (task §6): storage trouble must not abort dictation.
+        let (folder, used_temp_fallback) = recordings::folder_with_fallback();
+        if used_temp_fallback {
+            log_event(
+                LogLevel::Warn,
+                "recordings",
+                format!(
+                    "Recordings folder unavailable; using TEMP {}",
+                    folder.display()
+                ),
+            );
+            if self.box_session {
+                self.settings.set_dictate_status(&format!(
+                    "Recordings folder unavailable — using {}",
+                    folder.display()
+                ));
+            }
+        }
+        let result = Ok::<_, String>(folder).and_then(|folder| {
+            let recording = Recording::new(&folder);
+            let audio = AudioCaptureHandle::start(
+                self.config.input_device_id.clone(),
+                Some(recording.clone()),
+            )?;
+            Ok((recording, audio))
+        });
         let (recording, audio) = match result {
             Ok(session) => session,
             Err(error) => {
@@ -836,6 +879,9 @@ impl AppCoordinator {
                         DictationState::Capturing | DictationState::Recognizing { .. }
                     )
                 {
+                    if self.box_session {
+                        self.settings.set_dictate_partial(&text);
+                    }
                     self.overlay_model.live_text = text;
                     self.overlay.update(self.overlay_model.clone());
                 }
@@ -870,6 +916,9 @@ impl AppCoordinator {
                             "No speech — try again".into(),
                         ));
                     }
+                    if self.box_session {
+                        self.settings.set_dictate_status("No speech — try again");
+                    }
                     self.end_session();
                     return;
                 }
@@ -882,6 +931,13 @@ impl AppCoordinator {
                     && let Some(path) = &self.draft_path
                 {
                     let _ = DraftSession::clear(path);
+                }
+
+                // DICTATE NOW box: final text goes to the box, never pasted.
+                if self.box_session {
+                    self.settings.set_dictate_final(&text);
+                    self.end_session();
+                    return;
                 }
 
                 let Some(target) = paste_target else {
@@ -914,6 +970,9 @@ impl AppCoordinator {
             }
             AsrUiEvent::Failed { session_id, error } if session_id == self.active_session_id => {
                 self.asr_failed = true;
+                if self.box_session {
+                    self.settings.set_dictate_status(&format!("Error: {error}"));
+                }
                 let status =
                     OverlayPhase::Error(format!("{error}. Audio saved in the recordings folder."));
                 self.session_status = Some(status.clone());
@@ -956,6 +1015,7 @@ impl AppCoordinator {
     }
 
     fn end_session(&mut self) {
+        self.box_session = false;
         self.active_cancel_flag = None;
         self.active_recording = None;
         self.capture_started_at = None;
@@ -1067,6 +1127,17 @@ impl AppCoordinator {
                     self.start_mic_test();
                 } else {
                     self.stop_mic_test();
+                }
+            }
+            SettingsAction::DictateHold(true) => self.start_dictation_box(),
+            SettingsAction::DictateHold(false) => self.stop_dictation_box(),
+            SettingsAction::DictateCopy => {
+                let text = self.settings.dictate_text();
+                if !text.trim().is_empty() {
+                    match crate::clipboard::paste::copy_text_to_clipboard(&text) {
+                        Ok(()) => self.settings.set_dictate_status("Copied"),
+                        Err(error) => self.settings.set_dictate_status(&error),
+                    }
                 }
             }
             SettingsAction::MinimizedToTray => {
@@ -1516,6 +1587,7 @@ mod win32_runner {
             active_session_id: 0,
             active_cancel_flag: None,
             active_recording: None,
+            box_session: false,
             capture_started_at: None,
             capture_target: None,
             draft_path,

@@ -16,6 +16,28 @@ pub fn folder() -> io::Result<PathBuf> {
     Ok(paths::app_data_dir()?.join("Recordings"))
 }
 
+/// Recordings folder with %TEMP% fallback (task §6): if the app-data
+/// Recordings dir cannot be created/opened (e.g. AccessDenied), fall back
+/// to `%TEMP%\dictor-fa-recordings\` so dictation never aborts over storage.
+/// Returns `(path, used_fallback)`.
+pub fn folder_with_fallback() -> (PathBuf, bool) {
+    let primary = match folder() {
+        Ok(p) => p,
+        Err(_) => return (temp_folder(), true),
+    };
+    match fs::create_dir_all(&primary) {
+        Ok(()) => (primary, false),
+        Err(_) => (temp_folder(), true),
+    }
+}
+
+/// `%TEMP%\dictor-fa-recordings\` (created best-effort).
+pub fn temp_folder() -> PathBuf {
+    let dir = std::env::temp_dir().join("dictor-fa-recordings");
+    let _ = fs::create_dir_all(&dir);
+    dir
+}
+
 pub struct Recording {
     path: PathBuf,
     data_bytes: AtomicU64,
