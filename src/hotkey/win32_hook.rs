@@ -62,7 +62,8 @@ impl Win32KeyboardHook {
 
         let stop_flag = Arc::new(std::sync::atomic::AtomicBool::new(false));
         let stop_clone = stop_flag.clone();
-        // Периодический тик для перевода HoldPending -> PushToTalk ровно на пороге 300 мс.
+        // Периодический тик для перевода HoldPending -> PushToTalk ровно на пороге
+        // удержания (250 мс по умолчанию). Пересечение порога запускает запись.
         thread::Builder::new()
             .name("hotkey-tick".into())
             .spawn(move || {
@@ -72,7 +73,9 @@ impl Win32KeyboardHook {
                         && let Some(shared) = guard.as_mut()
                     {
                         let now_ms = shared.t0.elapsed().as_millis() as u64;
-                        shared.sm.on_tick(now_ms);
+                        if let Some(cmd) = shared.sm.on_tick(now_ms) {
+                            let _ = shared.tx.send(cmd);
+                        }
                         shared
                             .sm
                             .sync_stale_idle_keys(|vk| unsafe { GetAsyncKeyState(vk as i32) < 0 });

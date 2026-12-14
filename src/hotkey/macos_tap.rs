@@ -209,7 +209,9 @@ fn run_tick_loop(stop: Arc<AtomicBool>) {
             && let Some(shared) = guard.as_mut()
         {
             let now_ms = shared.t0.elapsed().as_millis() as u64;
-            shared.sm.on_tick(now_ms);
+            if let Some(cmd) = shared.sm.on_tick(now_ms) {
+                let _ = shared.tx.send(cmd);
+            }
             shared.sm.sync_stale_idle_keys(|vk| {
                 vk_to_macos_keycode(vk).is_some_and(|kc| {
                     CGEventSource::key_state(CGEventSourceStateID::CombinedSessionState, kc)

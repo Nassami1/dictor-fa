@@ -1,17 +1,19 @@
 use std::collections::BTreeSet;
 
 use crate::hotkey::binding::{
-    HotkeyBinding, ModifierKey, TriggerMode, VK_ESCAPE, VK_LCONTROL, VK_LWIN, VK_OEM_3, VK_RWIN,
+    HotkeyBinding, ModifierKey, TriggerMode, VK_ESCAPE, VK_LCONTROL, VK_LWIN, VK_RWIN,
 };
 
-/// Double-tap window for the Left-Ctrl hands-free toggle (brief §3).
+/// Double-tap window for the Left-Ctrl hands-free toggle.
 pub const DOUBLE_TAP_WINDOW_MS: u64 = 400;
-/// Fallback binding when Right Ctrl is unavailable: Ctrl + Backtick (brief §3).
+/// Fallback binding when Right Ctrl is unavailable: Ctrl + Win (the classic
+/// Wispr-Flow combo; Start-menu suppression is built into the machine).
 pub fn fallback_binding() -> HotkeyBinding {
     HotkeyBinding {
-        modifiers: vec![ModifierKey::Ctrl],
-        key: Some(VK_OEM_3),
+        modifiers: vec![ModifierKey::Ctrl, ModifierKey::Win],
+        key: None,
     }
+    .normalized()
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -67,6 +69,8 @@ pub struct HotkeyStateMachine {
     suppressed_vks: BTreeSet<u32>,
     wait_release_after_cancel: bool,
     last_lctrl_tap_ms: Option<u64>,
+    /// Key that completed the combo (set when entering HoldPending).
+    pending_trigger_vk: Option<u32>,
 }
 
 impl HotkeyStateMachine {
@@ -82,6 +86,7 @@ impl HotkeyStateMachine {
             suppressed_vks: BTreeSet::new(),
             wait_release_after_cancel: false,
             last_lctrl_tap_ms: None,
+            pending_trigger_vk: None,
         }
     }
 
@@ -119,18 +124,48 @@ impl HotkeyStateMachine {
     }
 
     pub fn abort_recording(&mut self) {
+        self.pending_trigger_vk = None;
         self.phase = DictationPhase::Idle;
         self.wait_release_after_cancel = self.any_binding_key_pressed();
     }
 
     /// Периодический тик таймера: переводит `RecordingHoldPending` -> `RecordingPushToTalk`
-    /// по достижении порога удержания (300 мс), даже если пользователь ещё не отпустил клавишу.
-    pub fn on_tick(&mut self, now_ms: u64) {
+    /// по достижении порога удержания (250 мс по умолчанию), даже если пользователь ещё не отпустил клавишу.
+    /// Возвращает команду запуска записи при пересечении порога (tap < порога не запускает ничего).
+    pub fn on_tick(&mut self, now_ms: u64) -> Option<HotkeyCommand> {
         if let DictationPhase::RecordingHoldPending { started_at_ms } = self.phase
             && now_ms.saturating_sub(started_at_ms) >= self.hold_threshold_ms
         {
             self.phase = DictationPhase::RecordingPushToTalk;
+            // Suppress the completing key from now on ("don't swallow
+            // Right-Ctrl except while held for dictation").
+            self.suppress_completing_key();
+            return Some(HotkeyCommand::StartRecording);
         }
+        None
+    }
+
+    /// Record the completing key (the one that satisfied the combo) as
+    /// suppressed from now on. Other held modifiers (e.g. Ctrl in Ctrl+Win)
+    /// still pass through, including their releases.
+    fn suppress_completing_key(&mut self) {
+        if let Some(vk) = self.pending_trigger_vk {
+            self.suppressed_vks.insert(vk);
+            self.pending_trigger_vk = None;
+        }
+    }
+
+    /// Non-mutating Start-menu mask check (Hybrid pending path): true when a
+    /// Win modifier went down before the completing key.
+    fn would_mask_win_start_menu(&self) -> bool {
+        [VK_LWIN, VK_RWIN].into_iter().any(|vk| {
+            self.pressed_vks.contains(&vk)
+                && self
+                    .binding
+                    .modifiers
+                    .iter()
+                    .any(|key| key.matches_vk(vk))
+        })
     }
 
     pub fn reset_pressed_keys(&mut self) {
@@ -270,24 +305,44 @@ impl HotkeyStateMachine {
 
         // Повтор автоповтора клавиши, когда мы уже в состоянии записи, просто глотается при необходимости.
         match self.phase {
-            DictationPhase::Idle => {
-                self.phase = match self.mode {
-                    TriggerMode::Hybrid => DictationPhase::RecordingHoldPending {
+            DictationPhase::Idle => match self.mode {
+                // Hybrid: do NOT start yet. Wait for the hold threshold; a
+                // release before it is a plain tap that passes through
+                // untouched (nothing suppressed, no pill, no audio).
+                TriggerMode::Hybrid => {
+                    self.pending_trigger_vk = Some(ev.vk);
+                    self.phase = DictationPhase::RecordingHoldPending {
                         started_at_ms: ev.now_ms,
-                    },
-                    TriggerMode::PushToTalk => DictationPhase::RecordingPushToTalk,
-                    TriggerMode::Toggle => DictationPhase::RecordingHandsFree {
-                        waiting_all_released: true,
-                    },
-                };
-
-                let (suppress, mask_win) = self.decide_win_suppression(ev.vk);
-                HookOutcome {
-                    suppress_key: suppress,
-                    mask_win_start_menu: mask_win,
-                    command: Some(HotkeyCommand::StartRecording),
+                    };
+                    // Non-mutating mask check: nothing is suppressed yet, so a
+                    // tap still passes through cleanly on release.
+                    HookOutcome {
+                        suppress_key: false,
+                        mask_win_start_menu: self.would_mask_win_start_menu(),
+                        command: None,
+                    }
                 }
-            }
+                TriggerMode::PushToTalk => {
+                    self.phase = DictationPhase::RecordingPushToTalk;
+                    let (suppress, mask_win) = self.decide_win_suppression(ev.vk);
+                    HookOutcome {
+                        suppress_key: suppress,
+                        mask_win_start_menu: mask_win,
+                        command: Some(HotkeyCommand::StartRecording),
+                    }
+                }
+                TriggerMode::Toggle => {
+                    self.phase = DictationPhase::RecordingHandsFree {
+                        waiting_all_released: true,
+                    };
+                    let (suppress, mask_win) = self.decide_win_suppression(ev.vk);
+                    HookOutcome {
+                        suppress_key: suppress,
+                        mask_win_start_menu: mask_win,
+                        command: Some(HotkeyCommand::StartRecording),
+                    }
+                }
+            },
             DictationPhase::RecordingHandsFree {
                 waiting_all_released: false,
             } => {
@@ -318,11 +373,12 @@ impl HotkeyStateMachine {
     fn handle_release_state_transitions(&mut self) -> Option<HotkeyCommand> {
         match self.phase {
             DictationPhase::RecordingHoldPending { .. } => {
+                // Released before the hold threshold: plain tap — cancel the
+                // pending start, emit nothing, suppress nothing. (Hands-free
+                // is still available via double-tap Left Ctrl.)
                 if !self.is_combo_active() {
-                    let all_released = !self.any_binding_key_pressed();
-                    self.phase = DictationPhase::RecordingHandsFree {
-                        waiting_all_released: !all_released,
-                    };
+                    self.pending_trigger_vk = None;
+                    self.phase = DictationPhase::Idle;
                 }
                 None
             }
@@ -408,10 +464,37 @@ impl HotkeyStateMachine {
 /// Удобная обёртка вызова `on_tick(ev.now_ms)` перед обработкой отпускания в `on_key`.
 impl HotkeyStateMachine {
     pub fn handle(&mut self, ev: KeyInputEvent) -> HookOutcome {
-        if !ev.is_injected && !ev.is_down {
-            self.on_tick(ev.now_ms);
+        let is_down = ev.is_down;
+        let mut outcome = HookOutcome::pass();
+        if !ev.is_injected {
+            // Threshold crossing while still held (or just before release):
+            // start recording now. A release arriving after the threshold
+            // still finalizes via the normal release transition below.
+            if let Some(cmd) = self.on_tick(ev.now_ms) {
+                outcome = HookOutcome {
+                    suppress_key: false,
+                    mask_win_start_menu: false,
+                    command: Some(cmd),
+                };
+            }
         }
-        self.on_key(ev)
+        let key_outcome = self.on_key(ev);
+        if key_outcome.command.is_none() && outcome.command.is_some() {
+            key_outcome
+        } else if outcome.command.is_some()
+            && key_outcome.command.is_some()
+            && !is_down
+        {
+            // Released exactly at/after threshold: tick already started the
+            // session; the release must finalize it in the same event.
+            HookOutcome {
+                suppress_key: key_outcome.suppress_key,
+                mask_win_start_menu: key_outcome.mask_win_start_menu,
+                command: key_outcome.command,
+            }
+        } else {
+            key_outcome
+        }
     }
 }
 
@@ -437,19 +520,31 @@ mod tests {
     }
 
     #[test]
-    fn hybrid_hold_becomes_push_to_talk_and_suppresses_start_menu() {
-        let mut sm = HotkeyStateMachine::new(ctrl_win_binding(), TriggerMode::Hybrid, 300);
+    fn hybrid_hold_starts_only_after_threshold_then_release_finalizes() {
+        let mut sm = HotkeyStateMachine::new(ctrl_win_binding(), TriggerMode::Hybrid, 250);
 
         let o1 = sm.handle(key(VK_LCONTROL, true, 100));
         assert!(!o1.suppress_key);
         assert_eq!(o1.command, None);
 
+        // Press completes the combo, but Hybrid must NOT start yet (tap guard).
         let o2 = sm.handle(key(VK_LWIN, true, 120));
-        assert!(o2.suppress_key);
-        assert!(!o2.mask_win_start_menu);
-        assert_eq!(o2.command, Some(HotkeyCommand::StartRecording));
+        assert!(!o2.suppress_key);
+        assert_eq!(o2.command, None);
+        assert_eq!(
+            sm.phase(),
+            DictationPhase::RecordingHoldPending { started_at_ms: 120 }
+        );
 
-        // Удержание >= 300 мс -> отпускание Win завершает запись
+        // Tick before the threshold: still pending.
+        assert_eq!(sm.on_tick(300), None);
+
+        // Tick at/after the threshold: start now, held keys become suppressed.
+        let started = sm.on_tick(380);
+        assert_eq!(started, Some(HotkeyCommand::StartRecording));
+        assert_eq!(sm.phase(), DictationPhase::RecordingPushToTalk);
+
+        // Release Win after threshold finalizes; Win key was suppressed.
         let o3 = sm.handle(key(VK_LWIN, false, 500));
         assert!(o3.suppress_key);
         assert_eq!(o3.command, Some(HotkeyCommand::StopAndFinalize));
@@ -462,37 +557,27 @@ mod tests {
     }
 
     #[test]
-    fn hybrid_short_tap_enters_hands_free_and_stops_on_second_tap() {
-        let mut sm = HotkeyStateMachine::new(ctrl_win_binding(), TriggerMode::Hybrid, 300);
+    fn hybrid_short_tap_is_plain_pass_through() {
+        let mut sm = HotkeyStateMachine::new(ctrl_win_binding(), TriggerMode::Hybrid, 250);
 
         sm.handle(key(VK_LCONTROL, true, 100));
-        let start = sm.handle(key(VK_LWIN, true, 110));
-        assert_eq!(start.command, Some(HotkeyCommand::StartRecording));
+        let press = sm.handle(key(VK_LWIN, true, 110));
+        assert_eq!(press.command, None);
+        assert!(!press.suppress_key);
 
-        // Отпустили через 90 мс -> переход в Hands-Free
+        // Release after 90ms (< 250ms threshold): nothing started, nothing swallowed.
         let up_win = sm.handle(key(VK_LWIN, false, 200));
-        assert!(up_win.suppress_key);
+        assert!(!up_win.suppress_key);
         assert_eq!(up_win.command, None);
-
         let up_ctrl = sm.handle(key(VK_LCONTROL, false, 220));
+        assert!(!up_ctrl.suppress_key);
         assert_eq!(up_ctrl.command, None);
-        assert_eq!(
-            sm.phase(),
-            DictationPhase::RecordingHandsFree {
-                waiting_all_released: false
-            }
-        );
-
-        // Второе нажатие -> остановка
-        sm.handle(key(VK_LCONTROL, true, 1000));
-        let stop = sm.handle(key(VK_LWIN, true, 1010));
-        assert!(stop.suppress_key);
-        assert_eq!(stop.command, Some(HotkeyCommand::StopAndFinalize));
+        assert_eq!(sm.phase(), DictationPhase::Idle);
     }
 
     #[test]
     fn win_first_masks_start_menu_and_single_win_passes_through() {
-        let mut sm = HotkeyStateMachine::new(ctrl_win_binding(), TriggerMode::Hybrid, 300);
+        let mut sm = HotkeyStateMachine::new(ctrl_win_binding(), TriggerMode::Hybrid, 250);
 
         // Одиночный Win должен свободно проходить к Windows
         let solo_down = sm.handle(key(VK_LWIN, true, 10));
@@ -502,22 +587,45 @@ mod tests {
         assert_eq!(solo_down.command, None);
 
         // Win нажат раньше Ctrl на 15 мс -> включаем mask_win_start_menu
+        // (Hybrid: запись стартует только после порога удержания).
         let win_down = sm.handle(key(VK_LWIN, true, 100));
         assert!(!win_down.suppress_key);
         let ctrl_down = sm.handle(key(VK_LCONTROL, true, 115));
         assert!(ctrl_down.mask_win_start_menu);
-        assert_eq!(ctrl_down.command, Some(HotkeyCommand::StartRecording));
+        assert_eq!(ctrl_down.command, None);
+        assert_eq!(sm.on_tick(400), Some(HotkeyCommand::StartRecording));
     }
 
     #[test]
     fn default_hotkey_only_uses_left_modifiers() {
-        let mut sm = HotkeyStateMachine::new(ctrl_win_binding(), TriggerMode::Hybrid, 300);
+        // Primary is LCtrl+LWin (left-only): right-side variants must NOT
+        // trigger it. (The Ctrl+Win *fallback* accepts either Ctrl with
+        // LWin, so RCtrl+LWin enters HoldPending with mask=true, no command.)
+        let mut sm = HotkeyStateMachine::new(ctrl_win_binding(), TriggerMode::Hybrid, 250);
         sm.handle(key(VK_RCONTROL, true, 10));
-        assert_eq!(sm.handle(key(VK_LWIN, true, 20)), HookOutcome::pass());
+        let fb = sm.handle(key(VK_LWIN, true, 20));
+        assert_eq!(fb.command, None);
+        assert!(!fb.suppress_key);
+        assert!(fb.mask_win_start_menu); // fallback engaged, Win went down first
         sm.handle(key(VK_LWIN, false, 30));
         sm.handle(key(VK_RCONTROL, false, 40));
+        assert_eq!(sm.phase(), DictationPhase::Idle);
+
+        // LCtrl + RWin must not trigger the left-only primary; the fallback
+        // also requires LWin specifically via `Win` matching both sides, so
+        // LCtrl+RWin DOES satisfy fallback Ctrl+Win... assert pending only.
         sm.handle(key(VK_LCONTROL, true, 50));
-        assert_eq!(sm.handle(key(VK_RWIN, true, 60)), HookOutcome::pass());
+        let fb2 = sm.handle(key(VK_RWIN, true, 60));
+        assert_eq!(fb2.command, None);
+        assert!(!fb2.suppress_key);
+        assert_eq!(
+            sm.phase(),
+            DictationPhase::RecordingHoldPending { started_at_ms: 60 }
+        );
+        // Tap-release cancels cleanly back to Idle.
+        sm.handle(key(VK_RWIN, false, 120));
+        sm.handle(key(VK_LCONTROL, false, 140));
+        assert_eq!(sm.phase(), DictationPhase::Idle);
     }
 
     #[test]
@@ -527,7 +635,7 @@ mod tests {
             key: None,
         }
         .normalized();
-        let mut sm = HotkeyStateMachine::new(binding, TriggerMode::Hybrid, 300);
+        let mut sm = HotkeyStateMachine::new(binding, TriggerMode::Hybrid, 250);
 
         // Правый Option не активирует левый Option + Command
         sm.handle(key(VK_RMENU, true, 10));
@@ -535,12 +643,10 @@ mod tests {
         sm.handle(key(VK_LWIN, false, 30));
         sm.handle(key(VK_RMENU, false, 40));
 
-        // Левый Option + Левый Command запускают запись и завершаются по удержанию >= 300 мс
+        // Левый Option + Левый Command: Hybrid ждёт порог, затем старт; отпускание финализирует.
         assert_eq!(sm.handle(key(VK_LMENU, true, 100)).command, None);
-        assert_eq!(
-            sm.handle(key(VK_LWIN, true, 120)).command,
-            Some(HotkeyCommand::StartRecording)
-        );
+        assert_eq!(sm.handle(key(VK_LWIN, true, 120)).command, None);
+        assert_eq!(sm.on_tick(400), Some(HotkeyCommand::StartRecording));
         assert_eq!(
             sm.handle(key(VK_LWIN, false, 500)).command,
             Some(HotkeyCommand::StopAndFinalize)
@@ -637,7 +743,8 @@ mod tests {
     }
 
     #[test]
-    fn ctrl_backtick_fallback_starts_and_suppresses_backtick() {
+    fn ctrl_win_fallback_starts_push_to_talk_when_primary_is_rctrl() {
+        // Primary = Right-Ctrl; fallback = Ctrl+Win must still work.
         let binding = HotkeyBinding {
             modifiers: vec![ModifierKey::RCtrl],
             key: None,
@@ -645,12 +752,40 @@ mod tests {
         let mut sm = HotkeyStateMachine::new(binding, TriggerMode::PushToTalk, 250);
 
         sm.handle(key(VK_LCONTROL, true, 100));
-        let tick = sm.handle(key(VK_OEM_3, true, 120));
-        assert!(tick.suppress_key);
-        assert_eq!(tick.command, Some(HotkeyCommand::StartRecording));
+        let win = sm.handle(key(VK_LWIN, true, 120));
+        assert!(win.suppress_key);
+        assert_eq!(win.command, Some(HotkeyCommand::StartRecording));
 
-        // Release of Backtick stops (release transition sees combo inactive).
-        let up = sm.handle(key(VK_OEM_3, false, 400));
+        // Release of Win stops (release transition sees combo inactive).
+        let up = sm.handle(key(VK_LWIN, false, 400));
+        assert!(up.suppress_key);
         assert_eq!(up.command, Some(HotkeyCommand::StopAndFinalize));
+    }
+
+    #[test]
+    fn hybrid_rctrl_tap_passes_through_hold_starts() {
+        // Default primary: hold Right Ctrl. Tap (<250ms) = plain Ctrl tap.
+        let binding = HotkeyBinding {
+            modifiers: vec![ModifierKey::RCtrl],
+            key: None,
+        };
+        let mut sm = HotkeyStateMachine::new(binding, TriggerMode::Hybrid, 250);
+
+        // Tap: down/up within 100ms — never suppressed, never starts.
+        let down = sm.handle(key(VK_RCONTROL, true, 1000));
+        assert!(!down.suppress_key);
+        assert_eq!(down.command, None);
+        let up = sm.handle(key(VK_RCONTROL, false, 1100));
+        assert!(!up.suppress_key);
+        assert_eq!(up.command, None);
+        assert_eq!(sm.phase(), DictationPhase::Idle);
+
+        // Hold: threshold crossing starts; held key suppressed; release finalizes.
+        sm.handle(key(VK_RCONTROL, true, 2000));
+        assert_eq!(sm.on_tick(2200), None);
+        assert_eq!(sm.on_tick(2300), Some(HotkeyCommand::StartRecording));
+        let rel = sm.handle(key(VK_RCONTROL, false, 2600));
+        assert!(rel.suppress_key);
+        assert_eq!(rel.command, Some(HotkeyCommand::StopAndFinalize));
     }
 }

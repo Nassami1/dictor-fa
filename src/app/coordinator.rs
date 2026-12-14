@@ -169,6 +169,8 @@ pub(crate) struct AppCoordinator {
     session_status: Option<OverlayPhase>,
     overlay_model: OverlayModel,
     error_hide_ticks: u32,
+    /// After a successful paste, keep the Writing pill ~600ms, then hide.
+    success_hide_at: Option<Instant>,
     update_status: UpdateStatus,
     pending_apply: Option<StagedUpdate>,
     last_auto_check_tick: Instant,
@@ -310,6 +312,7 @@ impl AppCoordinator {
             asr_failed: false,
             session_status: None,
             error_hide_ticks: 0,
+            success_hide_at: None,
             update_status: UpdateStatus::Idle,
             pending_apply: None,
             last_auto_check_tick: Instant::now(),
@@ -382,6 +385,14 @@ impl AppCoordinator {
                 self.overlay_model.elapsed = start.elapsed();
             }
             self.overlay.update(self.overlay_model.clone());
+        } else if self
+            .success_hide_at
+            .is_some_and(|deadline| Instant::now() >= deadline)
+        {
+            self.success_hide_at = None;
+            if self.state == DictationState::Idle {
+                self.overlay.hide();
+            }
         } else if self.error_hide_ticks > 0 {
             self.error_hide_ticks -= 1;
             if self.error_hide_ticks == 0 && self.state == DictationState::Idle {
@@ -864,7 +875,10 @@ impl AppCoordinator {
                     self.end_session();
                     return;
                 };
-                self.overlay.hide();
+                // Keep the "Writing..." pill visible through the paste; it
+                // auto-hides 600ms after commit (see on_paste_finished).
+                self.overlay_model.phase = OverlayPhase::Finalizing;
+                self.overlay.update(self.overlay_model.clone());
                 self.state = DictationState::Pasting;
                 let tx = self.event_tx.clone();
                 let wake = self.wake;
@@ -905,6 +919,7 @@ impl AppCoordinator {
             return;
         }
         self.join_paste_worker();
+        let pasted_ok = matches!(outcome, PasteOutcome::PastedRestored | PasteOutcome::EmptySkipped);
         if let PasteOutcome::ClipboardLocked(error) = outcome {
             log_event(
                 LogLevel::Warn,
@@ -921,6 +936,10 @@ impl AppCoordinator {
             self.session_status = Some(OverlayPhase::Error(fallback));
         }
         self.end_session();
+        if pasted_ok {
+            // Success: no toast; keep "Writing..." ~600ms then auto-hide.
+            self.success_hide_at = Some(Instant::now() + Duration::from_millis(600));
+        }
     }
 
     fn end_session(&mut self) {
@@ -931,7 +950,11 @@ impl AppCoordinator {
         self.state = DictationState::Idle;
         self.set_tray_state();
         PlatformKeyboardHook::mark_finalization_done();
-        self.overlay.hide();
+        // On the success path the pill stays up briefly (success_hide_at);
+        // end_session only hides immediately when an error status follows.
+        if self.session_status.is_some() || self.success_hide_at.is_none() {
+            self.overlay.hide();
+        }
         if let Some(status) = self.session_status.take() {
             self.show_status(status);
         }
@@ -1475,6 +1498,7 @@ mod win32_runner {
             asr_failed: false,
             session_status: None,
             error_hide_ticks: 0,
+            success_hide_at: None,
             update_status: UpdateStatus::Idle,
             pending_apply: None,
             last_auto_check_tick: Instant::now(),
