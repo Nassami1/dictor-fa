@@ -23,6 +23,8 @@ const CMD_OPEN_RECORDINGS: usize = 1004;
 const CMD_RECOVER_RECORDING: usize = 1005;
 const CMD_IMPORT_AUDIO: usize = 1006;
 const CMD_TRIGGER_UPDATE: usize = 1007;
+const CMD_SHOW_PILL_TEST: usize = 1008;
+const CMD_ABOUT: usize = 1009;
 pub const CMD_HISTORY_BASE: usize = 2000;
 
 pub enum TrayAction {
@@ -33,6 +35,8 @@ pub enum TrayAction {
     RecoverRecording,
     ImportAudio,
     TriggerUpdate,
+    ShowPillTest,
+    About,
     Exit,
 }
 
@@ -95,7 +99,7 @@ impl TrayController {
             hIcon: icon_idle,
             ..Default::default()
         };
-        copy_wide_slice(&mut nid.szTip, "Диктор — Готов к диктовке");
+        copy_wide_slice(&mut nid.szTip, "Dictor-FA — Ready to dictate");
 
         unsafe {
             if !Shell_NotifyIconW(NIM_ADD, &nid).as_bool() {
@@ -103,7 +107,7 @@ impl TrayController {
                 let _ = DestroyIcon(icon_idle_update);
                 let _ = DestroyIcon(icon_listening);
                 let _ = DestroyIcon(icon_paused);
-                return Err("Не удалось добавить иконку в системный трей".into());
+                return Err("Could not add tray icon".into());
             }
         }
 
@@ -129,16 +133,16 @@ impl TrayController {
             IconState::Idle => {
                 if self.update_status.has_tray_badge() {
                     let tip = match self.update_status.available_target() {
-                        Some(target) => format!("Диктор — Доступно обновление {}", target.tag),
-                        None => "Диктор — Обновление...".to_string(),
+                        Some(target) => format!("Dictor-FA — Update {} available", target.tag),
+                        None => "Dictor-FA — Updating...".to_string(),
                     };
                     (self.icon_idle_update, tip)
                 } else {
-                    (self.icon_idle, format!("Диктор — Нажмите {hotkey_label}"))
+                    (self.icon_idle, format!("Dictor-FA — Press {hotkey_label}"))
                 }
             }
-            IconState::Listening => (self.icon_listening, "Диктор — Идёт запись...".to_string()),
-            IconState::Paused => (self.icon_paused, "Диктор — Перехват на паузе".to_string()),
+            IconState::Listening => (self.icon_listening, "Dictor-FA — Recording...".to_string()),
+            IconState::Paused => (self.icon_paused, "Dictor-FA — Hotkey paused".to_string()),
         };
         let mut nid = NOTIFYICONDATAW {
             cbSize: std::mem::size_of::<NOTIFYICONDATAW>() as u32,
@@ -173,9 +177,9 @@ impl TrayController {
                 dwInfoFlags: NIIF_INFO,
                 ..Default::default()
             };
-            copy_wide_slice(&mut nid.szInfoTitle, "Диктор — Доступно обновление");
+            copy_wide_slice(&mut nid.szInfoTitle, "Dictor-FA — Update available");
             let body = format!(
-                "Вышла версия {}. Нажмите правой кнопкой по значку, чтобы обновить в один клик.",
+                "Version {} is out. Right-click the tray icon to update in one click.",
                 target.tag
             );
             copy_wide_slice(&mut nid.szInfo, &body);
@@ -191,7 +195,7 @@ impl TrayController {
             let sub_history: HMENU = CreatePopupMenu().ok()?;
 
             if history.is_empty() {
-                let empty_w = wide_null("(Пока пусто)");
+                let empty_w = wide_null("(Nothing yet)");
                 let _ = AppendMenuW(
                     sub_history,
                     MF_STRING | MF_GRAYED,
@@ -211,13 +215,15 @@ impl TrayController {
                 }
             }
 
-            let open_w = wide_null("Настройки...");
-            let import_w = wide_null("Распознать аудиофайл…");
-            let hist_w = wide_null("Последние фразы (копировать)");
-            let recordings_w = wide_null("Открыть папку записей");
-            let recovery_w = wide_null("Распознать последнюю незавершённую запись");
-            let pause_w = wide_null("Пауза перехвата");
-            let exit_w = wide_null("Выход");
+            let open_w = wide_null("Settings...");
+            let import_w = wide_null("Transcribe file...");
+            let hist_w = wide_null("Recent phrases (copy)");
+            let recordings_w = wide_null("Open recordings folder");
+            let recovery_w = wide_null("Transcribe last unfinished recording");
+            let pause_w = wide_null("Pause hotkey");
+            let pill_w = wide_null("Show pill test");
+            let about_w = wide_null("About");
+            let exit_w = wide_null("Quit");
 
             if let Some(update_label) = self.update_status.tray_menu_label() {
                 let upd_w = wide_null(&update_label);
@@ -225,6 +231,7 @@ impl TrayController {
                 let _ = AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null());
             }
 
+            let _ = AppendMenuW(menu, MF_STRING, CMD_SHOW_PILL_TEST, PCWSTR(pill_w.as_ptr()));
             let _ = AppendMenuW(menu, MF_STRING, CMD_OPEN_SETTINGS, PCWSTR(open_w.as_ptr()));
             let _ = AppendMenuW(menu, MF_STRING, CMD_IMPORT_AUDIO, PCWSTR(import_w.as_ptr()));
             let _ = AppendMenuW(
@@ -253,6 +260,7 @@ impl TrayController {
                 PCWSTR(pause_w.as_ptr()),
             );
             let _ = AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null());
+            let _ = AppendMenuW(menu, MF_STRING, CMD_ABOUT, PCWSTR(about_w.as_ptr()));
             let _ = AppendMenuW(menu, MF_STRING, CMD_EXIT, PCWSTR(exit_w.as_ptr()));
 
             let mut pt = POINT::default();
@@ -279,6 +287,8 @@ impl TrayController {
             let chosen = cmd.0 as usize;
             match chosen {
                 CMD_TRIGGER_UPDATE => Some(TrayAction::TriggerUpdate),
+                CMD_SHOW_PILL_TEST => Some(TrayAction::ShowPillTest),
+                CMD_ABOUT => Some(TrayAction::About),
                 CMD_OPEN_SETTINGS => Some(TrayAction::OpenSettings),
                 CMD_IMPORT_AUDIO => Some(TrayAction::ImportAudio),
                 CMD_TOGGLE_PAUSE => Some(TrayAction::TogglePause),

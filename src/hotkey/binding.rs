@@ -19,6 +19,8 @@ pub const VK_LSHIFT: u32 = 0xA0;
 pub const VK_RSHIFT: u32 = 0xA1;
 pub const VK_LCONTROL: u32 = 0xA2;
 pub const VK_RCONTROL: u32 = 0xA3;
+/// OEM grave / tilde key (`~), Ctrl+Backtick fallback hotkey (brief §3).
+pub const VK_OEM_3: u32 = 0xC0;
 pub const VK_LMENU: u32 = 0xA4;
 pub const VK_RMENU: u32 = 0xA5;
 
@@ -116,11 +118,11 @@ pub enum TriggerMode {
 }
 
 impl TriggerMode {
-    pub fn label_ru(self) -> &'static str {
+    pub fn label_en(self) -> &'static str {
         match self {
-            Self::Hybrid => "Гибрид (как в Wispr Flow)",
-            Self::PushToTalk => "Удержание (Push-to-Talk)",
-            Self::Toggle => "Переключение (Toggle)",
+            Self::Hybrid => "Hybrid (hold / double-tap)",
+            Self::PushToTalk => "Push-to-Talk (hold)",
+            Self::Toggle => "Toggle",
         }
     }
 
@@ -191,7 +193,7 @@ impl HotkeyBinding {
             parts.push(vk_label(vk));
         }
         if parts.is_empty() {
-            "Не задано".to_string()
+            "Not set".to_string()
         } else {
             parts.join(" + ")
         }

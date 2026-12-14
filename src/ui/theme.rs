@@ -244,7 +244,7 @@ pub fn hotkey_keycaps(binding: &HotkeyBinding) -> Vec<String> {
         parts.push(vk_label(vk));
     }
     if parts.is_empty() {
-        parts.push("Не задано".into());
+        parts.push("Not set".into());
     }
     parts
 }
@@ -252,16 +252,16 @@ pub fn hotkey_keycaps(binding: &HotkeyBinding) -> Vec<String> {
 /// Короткие подписи режима активации для компактного сегментного переключателя.
 pub fn trigger_mode_segment_label(mode: TriggerMode) -> &'static str {
     match mode {
-        TriggerMode::Hybrid => "Гибрид",
-        TriggerMode::PushToTalk => "Удержание",
-        TriggerMode::Toggle => "Переключение",
+        TriggerMode::Hybrid => "Hybrid",
+        TriggerMode::PushToTalk => "Hold",
+        TriggerMode::Toggle => "Toggle",
     }
 }
 
 /// Короткие подписи языка распознавания для сегментного переключателя.
 pub fn language_segment_label(lang: LanguageMode) -> &'static str {
     match lang {
-        LanguageMode::Auto => "Авто",
+        LanguageMode::Auto => "Auto",
         LanguageMode::Fa => "FA",
         LanguageMode::En => "EN",
     }
@@ -308,7 +308,7 @@ mod tests {
             modifiers: Vec::new(),
             key: None,
         };
-        assert_eq!(hotkey_keycaps(&empty), vec!["Не задано".to_string()]);
+        assert_eq!(hotkey_keycaps(&empty), vec!["Not set".to_string()]);
     }
 
     #[test]
@@ -344,6 +344,6 @@ mod tests {
     #[test]
     fn segment_labels_cover_all_variants() {
         assert_eq!(TriggerMode::all().map(trigger_mode_segment_label).len(), 3);
-        assert_eq!(LanguageMode::all().map(language_segment_label), ["Авто", "FA", "EN"]);
+        assert_eq!(LanguageMode::all().map(language_segment_label), ["Auto", "FA", "EN"]);
     }
 }

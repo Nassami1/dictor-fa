@@ -1,5 +1,6 @@
 use std::cell::RefCell;
 use std::rc::Rc;
+use std::time::{Duration, Instant};
 
 use objc2::rc::Retained;
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send};
@@ -30,6 +31,10 @@ pub struct OverlayModel {
     pub level_rms: f32,
     pub live_text: String,
     pub show_live_text: bool,
+    pub lang_tag: String,
+    pub elapsed: Duration,
+    pub eco: bool,
+    pub shown_at: Option<Instant>,
 }
 
 impl Default for OverlayModel {
@@ -39,6 +44,10 @@ impl Default for OverlayModel {
             level_rms: 0.0,
             live_text: String::new(),
             show_live_text: true,
+            lang_tag: "FA".to_string(),
+            elapsed: Duration::ZERO,
+            eco: false,
+            shown_at: None,
         }
     }
 }
@@ -131,17 +140,17 @@ define_class!(
             );
             let display = match &st.model.phase {
                 OverlayPhase::Error(msg) | OverlayPhase::Notice(msg) => tail_chars(msg, 120),
-                OverlayPhase::Starting => "Открываю микрофон...".to_string(),
+                OverlayPhase::Starting => "Opening microphone...".to_string(),
                 OverlayPhase::Finalizing
                     if !st.model.show_live_text || st.model.live_text.trim().is_empty() =>
                 {
-                    "Распознавание...".to_string()
+                    "Writing...".to_string()
                 }
                 OverlayPhase::Listening if !st.model.show_live_text => {
-                    "Идёт диктовка...".to_string()
+                    "Listening...".to_string()
                 }
                 _ if st.model.live_text.trim().is_empty() => {
-                    "Слушаю... (Esc — отмена)".to_string()
+                    "Listening... (Esc to cancel)".to_string()
                 }
                 _ => tail_chars(&st.model.live_text, 125),
             };

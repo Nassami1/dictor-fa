@@ -33,7 +33,7 @@ impl LanguageMode {
         }
     }
 
-    pub fn label_ru(self) -> &'static str {
+    pub fn label_en(self) -> &'static str {
         match self {
             LanguageMode::Auto => "Auto (FA + EN)",
             LanguageMode::Fa => "Persian (FA)",
@@ -71,7 +71,7 @@ impl Default for UserConfig {
             first_run_completed: false,
             hotkey: HotkeyBinding::default(),
             trigger_mode: TriggerMode::Hybrid,
-            hold_threshold_ms: 300,
+            hold_threshold_ms: 250,
             input_device_id: None,
             language_mode: LanguageMode::Auto,
             show_live_text: true,
@@ -87,7 +87,7 @@ impl Default for UserConfig {
 impl UserConfig {
     pub fn sanitized(mut self) -> Self {
         self.version = 1;
-        self.hold_threshold_ms = self.hold_threshold_ms.clamp(150, 1000);
+        self.hold_threshold_ms = self.hold_threshold_ms.clamp(100, 1000);
         self.hotkey = self.hotkey.normalized();
         if !self.hotkey.is_valid() {
             self.hotkey = HotkeyBinding::default();
@@ -150,7 +150,7 @@ mod tests {
             ..Default::default()
         };
         let s = cfg.sanitized();
-        assert_eq!(s.hold_threshold_ms, 150);
+        assert_eq!(s.hold_threshold_ms, 100);
         assert_eq!(s.hotkey, HotkeyBinding::default());
         assert_eq!(s.trigger_mode, TriggerMode::Hybrid);
     }

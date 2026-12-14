@@ -45,7 +45,7 @@ use super::canvas::{
 use crate::storage::config::LanguageMode;
 use crate::ui::theme::{ImportLayoutMetrics, ThemePalette, language_segment_label};
 
-const TITLE: PCWSTR = w!("Диктор — Распознавание файла");
+const TITLE: PCWSTR = w!("Dictor-FA — File Transcription");
 
 pub enum ImportAction {
     Choose,
@@ -244,7 +244,7 @@ impl ImportWindow {
                 edit_brush: HBRUSH::default(),
                 actions,
                 language: LanguageMode::Auto,
-                status_text: "Ожидает аудиофайл".to_string(),
+                status_text: "Waiting for an audio file".to_string(),
                 progress_pct: 0,
                 text: String::new(),
                 busy: false,
@@ -273,7 +273,7 @@ impl ImportWindow {
             )
             .map_err(|error| {
                 let _ = Rc::from_raw(raw_ptr);
-                format!("Не удалось открыть окно распознавания файла: {error}")
+                format!("Could not open the transcription window: {error}")
             })?;
 
             Ok(Self { hwnd, state })
@@ -327,17 +327,17 @@ impl ImportWindow {
                 Ok(Some(text)) if !text.trim().is_empty() => {
                     st.text = text;
                     st.progress_pct = 100;
-                    st.status_text = "Готово. Текст можно скопировать или сохранить.".to_string();
+                    st.status_text = "Done. Copy the text or save it as TXT.".to_string();
                     Some(st.text.replace('\n', "\r\n"))
                 }
                 Ok(Some(_)) => {
                     st.progress_pct = 100;
-                    st.status_text = "Речь в файле не найдена.".to_string();
+                    st.status_text = "No speech found in this file.".to_string();
                     None
                 }
                 Ok(None) => {
                     st.progress_pct = 0;
-                    st.status_text = "Распознавание отменено.".to_string();
+                    st.status_text = "Recognition cancelled.".to_string();
                     None
                 }
                 Err(error) => {
@@ -445,14 +445,14 @@ fn paint_import(st: &mut ImportState) {
         );
         draw_text(
             rt,
-            "Перетащите аудиофайл сюда или выберите на диске",
+            "Drop an audio file here or pick one from disk",
             &res.fmt_body_medium,
             RectF::xywh(l.drop_zone.left + 48.0, l.drop_zone.top + 10.0, 324.0, 20.0),
             p.text_primary,
         );
         draw_text(
             rt,
-            "Поддержка WAV, MP3, M4A, OGG, FLAC, OPUS, WEBM",
+            "Supports WAV, MP3, M4A, OGG, FLAC, OPUS, WEBM",
             &res.fmt_caption,
             RectF::xywh(l.drop_zone.left + 48.0, l.drop_zone.top + 31.0, 324.0, 18.0),
             p.text_secondary,
@@ -461,7 +461,7 @@ fn paint_import(st: &mut ImportState) {
             rt,
             res,
             l.btn_choose,
-            "Выбрать файл…",
+            "Choose file...",
             ButtonStyle::Primary,
             st.hovered == Some(ImportControlId::ChooseBtn),
             st.focused == Some(ImportControlId::ChooseBtn),
@@ -472,7 +472,7 @@ fn paint_import(st: &mut ImportState) {
 
         draw_text(
             rt,
-            "Язык",
+            "Language",
             &res.fmt_body,
             RectF::xywh(l.card_top.left + 12.0, l.seg_lang.top, 48.0, l.seg_lang.height()),
             p.text_secondary,
@@ -505,7 +505,7 @@ fn paint_import(st: &mut ImportState) {
             rt,
             res,
             l.btn_cancel,
-            "Отменить",
+            "Cancel",
             ButtonStyle::Secondary,
             st.hovered == Some(ImportControlId::CancelBtn),
             st.focused == Some(ImportControlId::CancelBtn),
@@ -527,7 +527,7 @@ fn paint_import(st: &mut ImportState) {
         draw_card(rt, l.card_result, ImportLayoutMetrics::CARD_RADIUS, &p);
         draw_text(
             rt,
-            "РАСПОЗНАННЫЙ ТЕКСТ",
+            "TRANSCRIPT",
             &res.fmt_section,
             RectF::xywh(l.card_result.left + 12.0, l.card_result.top + 10.0, 250.0, 16.0),
             p.text_secondary,
@@ -547,7 +547,7 @@ fn paint_import(st: &mut ImportState) {
             rt,
             res,
             l.btn_copy,
-            "Копировать",
+            "Copy",
             ButtonStyle::Secondary,
             st.hovered == Some(ImportControlId::CopyBtn),
             st.focused == Some(ImportControlId::CopyBtn),
@@ -559,7 +559,7 @@ fn paint_import(st: &mut ImportState) {
             rt,
             res,
             l.btn_save,
-            "Сохранить TXT…",
+            "Save TXT...",
             ButtonStyle::Primary,
             st.hovered == Some(ImportControlId::SaveBtn),
             st.focused == Some(ImportControlId::SaveBtn),
@@ -608,14 +608,14 @@ fn wide(text: &str) -> Vec<u16> {
 fn file_dialog(hwnd: HWND, save: bool) -> Result<Option<PathBuf>, String> {
     let mut buffer = vec![0u16; 32768];
     let filter = if save {
-        w!("Текст (*.txt)\0*.txt\0")
+        w!("Text (*.txt)\0*.txt\0")
     } else {
         w!(
-            "Аудиофайлы\0*.wav;*.wave;*.mp3;*.m4a;*.mp4;*.aac;*.adts;*.opus;*.ogg;*.oga;*.flac;*.aif;*.aiff;*.aifc;*.caf;*.webm;*.mkv\0Все файлы\0*.*\0"
+            "Audio files\0*.wav;*.wave;*.mp3;*.m4a;*.mp4;*.aac;*.adts;*.opus;*.ogg;*.oga;*.flac;*.aif;*.aiff;*.aifc;*.caf;*.webm;*.mkv\0All files\0*.*\0"
         )
     };
     if save {
-        let initial = wide("Расшифровка.txt");
+        let initial = wide("transcript.txt");
         buffer[..initial.len()].copy_from_slice(&initial);
     }
     let mut dialog = OPENFILENAMEW {
@@ -650,7 +650,7 @@ fn file_dialog(hwnd: HWND, save: bool) -> Result<Option<PathBuf>, String> {
         Ok(None)
     } else {
         Err(format!(
-            "Диалог выбора файла завершился с ошибкой {}.",
+            "File picker failed with error {}.",
             error.0
         ))
     }
@@ -661,7 +661,7 @@ fn save_transcript(path: &Path, text: &str) -> Result<(), String> {
         .extension()
         .is_some_and(|ext| ext.eq_ignore_ascii_case("txt"))
     {
-        return Err("Для результата выберите имя с расширением .txt.".into());
+        return Err("Pick a result filename ending in .txt.".into());
     }
     let mut file = OpenOptions::new()
         .write(true)
@@ -669,14 +669,14 @@ fn save_transcript(path: &Path, text: &str) -> Result<(), String> {
         .open(path)
         .map_err(|error| {
             if error.kind() == std::io::ErrorKind::AlreadyExists {
-                "Файл уже существует. Выберите другое имя для TXT.".into()
+                "File already exists. Pick a different TXT name.".into()
             } else {
-                format!("Не удалось создать TXT: {error}")
+                format!("Could not create TXT: {error}")
             }
         })?;
     file.write_all(text.as_bytes())
         .and_then(|()| file.sync_all())
-        .map_err(|error| format!("Не удалось записать TXT: {error}"))
+        .map_err(|error| format!("Could not write TXT: {error}"))
 }
 
 pub(super) fn dropped_file(wparam: WPARAM) -> Result<PathBuf, String> {
@@ -692,7 +692,7 @@ pub(super) fn dropped_file(wparam: WPARAM) -> Result<PathBuf, String> {
             None
         };
         DragFinish(drop);
-        path.ok_or_else(|| "Перетащите один аудиофайл.".into())
+        path.ok_or_else(|| "Drop a single audio file.".into())
     }
 }
 

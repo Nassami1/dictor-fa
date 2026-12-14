@@ -1,5 +1,7 @@
 use std::time::{Duration, Instant};
 
+use windows::Win32::UI::WindowsAndMessaging::GetCursorPos;
+
 use windows::Win32::Foundation::{
     COLORREF, HMODULE, HWND, LPARAM, LRESULT, POINT, RECT, SIZE, WPARAM,
 };
@@ -54,6 +56,14 @@ pub struct OverlayModel {
     pub level_rms: f32,
     pub live_text: String,
     pub show_live_text: bool,
+    /// Short language tag shown while listening, e.g. "FA" (brief §4).
+    pub lang_tag: String,
+    /// Elapsed dictation time shown while listening (brief §4).
+    pub elapsed: Duration,
+    /// Show the "Eco" badge on weak CPUs (brief §4).
+    pub eco: bool,
+    /// When the pill was first shown; drives the 2 Hz pulse + spinner.
+    pub shown_at: Option<Instant>,
 }
 
 impl Default for OverlayModel {
@@ -63,6 +73,28 @@ impl Default for OverlayModel {
             level_rms: 0.0,
             live_text: String::new(),
             show_live_text: true,
+            lang_tag: "FA".to_string(),
+            elapsed: Duration::ZERO,
+            eco: false,
+            shown_at: None,
+        }
+    }
+}
+
+impl OverlayModel {
+    /// 2 Hz pulse phase in `0.0..=1.0` for the listening dot (brief §4).
+    pub fn pulse(&self) -> f32 {
+        let start = self.shown_at.unwrap_or_else(Instant::now);
+        let t = start.elapsed().as_secs_f32();
+        (t * 2.0 * std::f32::consts::PI).sin() * 0.5 + 0.5
+    }
+
+    pub fn elapsed_label(&self) -> String {
+        let s = self.elapsed.as_secs();
+        if s < 60 {
+            format!("{s}s")
+        } else {
+            format!("{}:{:02}", s / 60, s % 60)
         }
     }
 }
@@ -190,6 +222,10 @@ impl OverlayWindow {
             return;
         }
 
+        let mut model = model;
+        if model.shown_at.is_none() {
+            model.shown_at = Some(Instant::now());
+        }
         self.model = model;
         self.wave.step(self.model.level_rms);
         if self.render() && self.next_topmost_refresh.is_none() {
@@ -201,6 +237,8 @@ impl OverlayWindow {
         self.model.phase = OverlayPhase::Hidden;
         self.model.live_text.clear();
         self.model.level_rms = 0.0;
+        self.model.elapsed = Duration::ZERO;
+        self.model.shown_at = None;
         self.wave.reset();
         self.next_topmost_refresh = None;
         unsafe {
@@ -266,9 +304,14 @@ impl OverlayWindow {
             let px_w = (dip_w * scale).round() as i32;
             let px_h = (dip_h * scale).round() as i32;
 
-            let x = work.left + ((work.right - work.left) - px_w) / 2;
-            let margin_bottom = (22.0 * scale).round() as i32;
-            let y = work.bottom - px_h - margin_bottom;
+            // Brief §4: pill near the cursor (+24,-48), clamped to the
+            // foreground monitor's work area (multi-monitor safe).
+            let mut cursor = POINT::default();
+            let _ = GetCursorPos(&mut cursor);
+            let off_x = (24.0 * scale).round() as i32;
+            let off_y = (48.0 * scale).round() as i32;
+            let x = (cursor.x + off_x).clamp(work.left, (work.right - px_w).max(work.left));
+            let y = (cursor.y - off_y - px_h).clamp(work.top, (work.bottom - px_h).max(work.top));
 
             let screen_dc = GetDC(None);
             let mem_dc = CreateCompatibleDC(Some(screen_dc));
@@ -310,20 +353,22 @@ impl OverlayWindow {
                     a: 0.0,
                 }));
 
-                // Фон-пилюля
-                let bg_color = match &self.model.phase {
-                    OverlayPhase::Error(_) => D2D1_COLOR_F {
-                        r: 0.24,
-                        g: 0.08,
-                        b: 0.09,
+                // Фон-пилюля (amber for the no-speech/error toast, brief §4)
+                let is_error = matches!(self.model.phase, OverlayPhase::Error(_));
+                let bg_color = if is_error {
+                    D2D1_COLOR_F {
+                        r: 0.30,
+                        g: 0.19,
+                        b: 0.04,
                         a: 0.94,
-                    },
-                    _ => D2D1_COLOR_F {
+                    }
+                } else {
+                    D2D1_COLOR_F {
                         r: 0.09,
                         g: 0.10,
                         b: 0.13,
                         a: 0.94,
-                    },
+                    }
                 };
                 let border_color = match &self.model.phase {
                     OverlayPhase::Listening => D2D1_COLOR_F {
@@ -341,9 +386,9 @@ impl OverlayWindow {
                         }
                     }
                     OverlayPhase::Error(_) => D2D1_COLOR_F {
-                        r: 0.90,
-                        g: 0.35,
-                        b: 0.35,
+                        r: 0.98,
+                        g: 0.75,
+                        b: 0.14,
                         a: 0.85,
                     },
                     OverlayPhase::Hidden => bg_color,
@@ -443,6 +488,35 @@ impl OverlayWindow {
                         self.dc_target.FillRoundedRectangle(&bar, &bar_brush);
                     }
 
+                    // Pulsing red dot while listening (brief §4: 2 Hz).
+                    if self.model.phase == OverlayPhase::Listening {
+                        let pulse = self.model.pulse();
+                        if let Ok(dot_brush) = self.dc_target.CreateSolidColorBrush(
+                            &D2D1_COLOR_F {
+                                r: 0.92,
+                                g: 0.25,
+                                b: 0.25,
+                                a: 0.45 + 0.55 * pulse,
+                            },
+                            None,
+                        ) {
+                            let r_dot = 4.0 + 2.0 * pulse;
+                            let cx = dip_w - 24.0;
+                            let cy = 14.0;
+                            let dot = D2D1_ROUNDED_RECT {
+                                rect: D2D_RECT_F {
+                                    left: cx - r_dot,
+                                    top: cy - r_dot,
+                                    right: cx + r_dot,
+                                    bottom: cy + r_dot,
+                                },
+                                radiusX: r_dot,
+                                radiusY: r_dot,
+                            };
+                            self.dc_target.FillRoundedRectangle(&dot, &dot_brush);
+                        }
+                    }
+
                     // Текстовая область справа
                     let text_rect = D2D_RECT_F {
                         left: 84.0,
@@ -451,22 +525,32 @@ impl OverlayWindow {
                         bottom: dip_h - 8.0,
                     };
 
+                    let listening_status = format!(
+                        "Listening... {}  {}",
+                        self.model.lang_tag,
+                        self.model.elapsed_label()
+                    );
+                    let eco_suffix = if self.model.eco { "  Eco" } else { "" };
                     let display = match &self.model.phase {
                         OverlayPhase::Error(msg) | OverlayPhase::Notice(msg) => {
                             tail_chars(msg, 120)
                         }
-                        OverlayPhase::Starting => "Открываю микрофон...".to_string(),
+                        OverlayPhase::Starting => "Opening microphone...".to_string(),
                         OverlayPhase::Finalizing
                             if !self.model.show_live_text
                                 || self.model.live_text.trim().is_empty() =>
                         {
-                            "Распознавание...".to_string()
+                            format!("Writing...{eco_suffix}")
                         }
                         OverlayPhase::Listening if !self.model.show_live_text => {
-                            "Идёт диктовка...".to_string()
+                            format!("{listening_status}{eco_suffix}")
                         }
                         _ if self.model.live_text.trim().is_empty() => {
-                            "Слушаю... (Esc — отмена)".to_string()
+                            "Listening... (Esc to cancel)".to_string()
+                        }
+                        OverlayPhase::Listening => {
+                            let live = tail_chars(&self.model.live_text, 90);
+                            format!("{live}\n{listening_status}{eco_suffix}")
                         }
                         _ => tail_chars(&self.model.live_text, 125),
                     };

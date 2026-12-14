@@ -75,7 +75,7 @@ mod imp {
                     return Ok(OpenClipboardGuard);
                 }
                 if Instant::now() >= deadline {
-                    return Err("Буфер обмена занят другим приложением".into());
+                    return Err("Clipboard is busy in another app".into());
                 }
                 thread::sleep(Duration::from_millis(12));
             }
@@ -111,7 +111,7 @@ mod imp {
             };
             let locked = unsafe { GlobalLock(memory) };
             if locked.is_null() {
-                return Err("Не удалось подготовить буфер обмена".into());
+                return Err("Could not prepare the clipboard".into());
             }
             unsafe {
                 std::ptr::copy_nonoverlapping(bytes.as_ptr(), locked as *mut u8, bytes.len());
@@ -172,12 +172,12 @@ mod imp {
                     if error == ERROR_SUCCESS {
                         return Ok(contents);
                     }
-                    return Err("Не удалось прочитать буфер обмена".into());
+                    return Err("Could not read the clipboard".into());
                 }
                 // Сохраняем стандартные переносимые форматы и зарегистрированные HGLOBAL-форматы (RTF, HTML и т.д.).
                 if !matches!(format, 1..=2 | 4..=17 | 0xC000..=0xFFFF) {
                     return Err(
-                        "Формат буфера обмена нельзя сохранить. Фраза доступна в трее.".into(),
+                        "Clipboard format cannot be preserved. The phrase is in the tray history.".into(),
                     );
                 }
                 let source =
@@ -186,7 +186,7 @@ mod imp {
                     OleDuplicateData(source, CLIPBOARD_FORMAT(format as u16), GMEM_MOVEABLE)
                 };
                 if handle.is_invalid() {
-                    return Err("Не удалось сохранить содержимое буфера обмена".into());
+                    return Err("Could not save clipboard contents".into());
                 }
                 contents.push(ClipboardData { format, handle });
             }
@@ -218,7 +218,7 @@ mod imp {
             .any(|key| unsafe { GetAsyncKeyState(i32::from(key.0)) } < 0)
         {
             if Instant::now() >= deadline {
-                return Err("Клавиши не отпущены. Фраза доступна в трее.".into());
+                return Err("Keys not released. The phrase is in the tray history.".into());
             }
             thread::sleep(Duration::from_millis(8));
         }
@@ -245,7 +245,7 @@ mod imp {
 
     fn send_ctrl_v(target: HWND) -> Result<(), String> {
         if unsafe { GetForegroundWindow() } != target {
-            return Err("Активное окно сменилось. Фраза доступна в трее.".into());
+            return Err("Active window changed. The phrase is in the tray history.".into());
         }
         let inputs = [
             make_key_input(VK_CONTROL, false),
@@ -260,16 +260,16 @@ mod imp {
         if sent > 0 {
             let _ = unsafe { SendInput(&inputs[sent.max(2)..], size_of::<INPUT>() as i32) };
         }
-        Err("Windows не приняла команду вставки. Фраза доступна в трее.".into())
+        Err("Windows rejected the paste command. The phrase is in the tray history.".into())
     }
 
     fn paste(text: &str, target: HWND) -> Result<(), String> {
         if target.is_invalid() {
-            return Err("Нет активного окна. Фраза доступна в трее.".into());
+            return Err("No active window. The phrase is in the tray history.".into());
         }
         wait_for_modifiers()?;
         if unsafe { GetForegroundWindow() } != target {
-            return Err("Активное окно сменилось. Фраза доступна в трее.".into());
+            return Err("Active window changed. The phrase is in the tray history.".into());
         }
         let owner = ClipboardOwner::new()?;
         let data = ClipboardData::text(text)?;
@@ -277,7 +277,7 @@ mod imp {
         let exclude =
             unsafe { RegisterClipboardFormatW(w!("ExcludeClipboardContentFromMonitorProcessing")) };
         if exclude == 0 {
-            return Err("Не удалось подготовить буфер обмена".into());
+            return Err("Could not prepare the clipboard".into());
         }
         let marker = ClipboardData::bytes(exclude, &[0])?;
 
@@ -408,7 +408,7 @@ mod imp {
         if pb.writeObjects(&arr) {
             Ok(())
         } else {
-            Err("Не удалось восстановить содержимое буфера обмена".into())
+            Err("Could not restore clipboard contents".into())
         }
     }
 
@@ -419,7 +419,7 @@ mod imp {
         if pb.setString_forType(&ns, unsafe { NSPasteboardTypeString }) {
             Ok(())
         } else {
-            Err("Не удалось скопировать текст в буфер обмена".into())
+            Err("Could not copy text to the clipboard".into())
         }
     }
 
@@ -431,7 +431,7 @@ mod imp {
             .any(|&kc| CGEventSource::key_state(CGEventSourceStateID::CombinedSessionState, kc))
         {
             if Instant::now() >= deadline {
-                return Err("Клавиши не отпущены. Фраза доступна в меню.".into());
+                return Err("Keys not released. The phrase is in the menu history.".into());
             }
             thread::sleep(Duration::from_millis(8));
         }
@@ -440,18 +440,18 @@ mod imp {
 
     fn post_cmd_v(target_pid: WindowTarget) -> Result<(), String> {
         if current_target() != Some(target_pid) {
-            return Err("Активное окно сменилось. Фраза доступна в меню.".into());
+            return Err("Active window changed. The phrase is in the menu history.".into());
         }
         let source = CGEventSource::new(CGEventSourceStateID::Private)
             .or_else(|| CGEventSource::new(CGEventSourceStateID::HIDSystemState));
         let cmd_down = CGEvent::new_keyboard_event(source.as_deref(), KVK_COMMAND, true)
-            .ok_or("Не удалось создать событие Command")?;
+            .ok_or("Could not create Command event")?;
         let v_down = CGEvent::new_keyboard_event(source.as_deref(), KVK_ANSI_V, true)
-            .ok_or("Не удалось создать событие нажатия V")?;
+            .ok_or("Could not create V key-press event")?;
         let v_up = CGEvent::new_keyboard_event(source.as_deref(), KVK_ANSI_V, false)
-            .ok_or("Не удалось создать событие отпускания V")?;
+            .ok_or("Could not create V key-release event")?;
         let cmd_up = CGEvent::new_keyboard_event(source.as_deref(), KVK_COMMAND, false)
-            .ok_or("Не удалось создать событие отпускания Command")?;
+            .ok_or("Could not create Command release event")?;
 
         CGEvent::set_flags(Some(&cmd_down), CGEventFlags::MaskCommand);
         CGEvent::set_flags(Some(&v_down), CGEventFlags::MaskCommand);
@@ -478,19 +478,19 @@ mod imp {
 
     fn paste(text: &str, target_pid: WindowTarget) -> Result<(), String> {
         if target_pid <= 0 {
-            return Err("Нет активного окна. Фраза доступна в меню.".into());
+            return Err("No active window. The phrase is in the menu history.".into());
         }
         if !is_accessibility_trusted() {
-            return Err("Нет прав «Универсальный доступ». Фраза доступна в меню.".into());
+            return Err("No Accessibility permission. The phrase is in the menu history.".into());
         }
         wait_for_modifiers()?;
         if current_target() != Some(target_pid) {
-            return Err("Активное окно сменилось. Фраза доступна в меню.".into());
+            return Err("Active window changed. The phrase is in the menu history.".into());
         }
 
         let pb = NSPasteboard::generalPasteboard();
         if pb.accessBehavior() == NSPasteboardAccessBehavior::AlwaysDeny {
-            return Err("Доступ к буферу обмена запрещён. Фраза доступна в меню.".into());
+            return Err("Clipboard access denied. The phrase is in the menu history.".into());
         }
         let previous = snapshot_pasteboard(&pb);
 
@@ -507,7 +507,7 @@ mod imp {
         let items = NSArray::from_slice(&item_ref);
         if !pb.writeObjects(&items) {
             let _ = restore_pasteboard(&pb, &previous);
-            return Err("Не удалось записать текст в буфер обмена.".into());
+            return Err("Could not write text to the clipboard.".into());
         }
         let sequence = pb.changeCount();
 

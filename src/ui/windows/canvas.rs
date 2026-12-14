@@ -552,7 +552,7 @@ pub fn draw_keycaps(
         }
         draw_text(
             rt,
-            "Нажмите клавиши…",
+            "Press keys...",
             &res.fmt_keycap,
             pill,
             palette.accent,

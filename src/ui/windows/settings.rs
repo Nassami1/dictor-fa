@@ -303,17 +303,17 @@ impl SettingsState {
         {
             return dev.name.clone();
         }
-        "Системный по умолчанию".to_string()
+        "System default".to_string()
     }
 
     fn update_btn_info(&self) -> (String, bool) {
         match &self.update_status {
-            UpdateStatus::Available(target) => (format!("Обновить {}", target.tag), true),
-            UpdateStatus::Checking { .. } => ("Проверка…".to_string(), false),
-            UpdateStatus::Downloading { .. } => ("Загрузка…".to_string(), false),
-            UpdateStatus::WaitingForIdle(_) => ("Ожидание…".to_string(), false),
-            UpdateStatus::Applying { .. } => ("Перезапуск…".to_string(), false),
-            _ => ("Проверить".to_string(), true),
+            UpdateStatus::Available(target) => (format!("Update {}", target.tag), true),
+            UpdateStatus::Checking { .. } => ("Checking...".to_string(), false),
+            UpdateStatus::Downloading { .. } => ("Downloading...".to_string(), false),
+            UpdateStatus::WaitingForIdle(_) => ("Waiting...".to_string(), false),
+            UpdateStatus::Applying { .. } => ("Restarting...".to_string(), false),
+            _ => ("Check".to_string(), true),
         }
     }
 
@@ -378,7 +378,7 @@ impl SettingsWindow {
                 anim_timer_active: false,
             }));
 
-            let title = wide_null("Диктор — Настройки");
+            let title = wide_null("Dictor-FA — Settings");
             let style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
             let ex_style = WS_EX_CONTROLPARENT;
             let raw_ptr = Rc::into_raw(state.clone());
@@ -549,7 +549,7 @@ fn show_mic_popup_menu(st: &mut SettingsState) {
         let Ok(menu) = CreatePopupMenu() else {
             return;
         };
-        let def_w = wide_null("Системный по умолчанию");
+        let def_w = wide_null("System default");
         let def_flag = if st.config.input_device_id.is_none() {
             MF_STRING | MF_CHECKED
         } else {
@@ -748,15 +748,15 @@ fn paint_settings(st: &mut SettingsState) {
             16.0,
             p.accent,
         );
-        draw_text(rt, "Диктор", &res.fmt_title, l.header_title, p.text_primary);
+        draw_text(rt, "Dictor-FA", &res.fmt_title, l.header_title, p.text_primary);
         let sub = if st.config.first_run_completed {
             format!(
-                "Автономная диктовка • Нажмите {} в поле ввода",
+                "Offline dictation • Press {} in any text field",
                 st.config.hotkey.display_label()
             )
         } else {
             format!(
-                "Зажмите {} или нажмите коротко для свободных рук",
+                "Hold {} to talk, release to commit • Double-tap Left Ctrl = hands-free",
                 st.config.hotkey.display_label()
             )
         };
@@ -765,11 +765,11 @@ fn paint_settings(st: &mut SettingsState) {
         // Карточка 1: Диктовка
         draw_card(rt, l.card_dictation, SettingsLayoutMetrics::CARD_RADIUS, &p);
         let sec1 = RectF::xywh(l.card_dictation.left + 12.0, l.card_dictation.top + 8.0, 200.0, 16.0);
-        draw_text(rt, "ДИКТОВКА", &res.fmt_section, sec1, p.text_secondary);
+        draw_text(rt, "DICTATION", &res.fmt_section, sec1, p.text_secondary);
 
         draw_text(
             rt,
-            "Клавиша",
+            "Hotkey",
             &res.fmt_body,
             RectF::xywh(l.card_dictation.left + 12.0, l.btn_hotkey.top, 70.0, l.btn_hotkey.height()),
             p.text_secondary,
@@ -792,7 +792,7 @@ fn paint_settings(st: &mut SettingsState) {
             rt,
             res,
             l.btn_hotkey,
-            if st.capturing_hotkey { "Отмена (Esc)" } else { "Изменить…" },
+            if st.capturing_hotkey { "Cancel (Esc)" } else { "Change..." },
             ButtonStyle::Secondary,
             st.hovered == Some(ControlId::HotkeyBtn),
             st.focused == Some(ControlId::HotkeyBtn),
@@ -803,7 +803,7 @@ fn paint_settings(st: &mut SettingsState) {
 
         draw_text(
             rt,
-            "Режим",
+            "Mode",
             &res.fmt_body,
             RectF::xywh(l.card_dictation.left + 12.0, l.seg_mode.top, 70.0, l.seg_mode.height()),
             p.text_secondary,
@@ -835,7 +835,7 @@ fn paint_settings(st: &mut SettingsState) {
 
         draw_text(
             rt,
-            "Язык",
+            "Language",
             &res.fmt_body,
             RectF::xywh(l.card_dictation.left + 12.0, l.seg_lang.top, 70.0, l.seg_lang.height()),
             p.text_secondary,
@@ -868,7 +868,7 @@ fn paint_settings(st: &mut SettingsState) {
         // Карточка 2: Микрофон
         draw_card(rt, l.card_mic, SettingsLayoutMetrics::CARD_RADIUS, &p);
         let sec2 = RectF::xywh(l.card_mic.left + 12.0, l.card_mic.top + 8.0, 200.0, 16.0);
-        draw_text(rt, "МИКРОФОН", &res.fmt_section, sec2, p.text_secondary);
+        draw_text(rt, "MICROPHONE", &res.fmt_section, sec2, p.text_secondary);
 
         let mic_name = st.selected_mic_label();
         draw_selector(
@@ -883,7 +883,7 @@ fn paint_settings(st: &mut SettingsState) {
 
         draw_text(
             rt,
-            "Сигнал",
+            "Level",
             &res.fmt_body,
             RectF::xywh(l.card_mic.left + 12.0, l.btn_mic_test.top, 58.0, l.btn_mic_test.height()),
             p.text_secondary,
@@ -893,7 +893,7 @@ fn paint_settings(st: &mut SettingsState) {
             rt,
             res,
             l.btn_mic_test,
-            if st.mic_testing { "Стоп" } else { "Проверить" },
+            if st.mic_testing { "Stop" } else { "Test" },
             if st.mic_testing {
                 ButtonStyle::Primary
             } else {
@@ -909,13 +909,13 @@ fn paint_settings(st: &mut SettingsState) {
         // Карточка 3: Система и обновления
         draw_card(rt, l.card_system, SettingsLayoutMetrics::CARD_RADIUS, &p);
         let sec3 = RectF::xywh(l.card_system.left + 12.0, l.card_system.top + 8.0, 240.0, 16.0);
-        draw_text(rt, "СИСТЕМА И ОБНОВЛЕНИЯ", &res.fmt_section, sec3, p.text_secondary);
+        draw_text(rt, "SYSTEM & UPDATES", &res.fmt_section, sec3, p.text_secondary);
 
         let switch_labels = [
-            "Живой текст на плавающей панели",
-            "Звуковой сигнал начала и конца записи",
-            "Запускать вместе с Windows",
-            "Автоматически проверять обновления",
+            "Live text in floating pill",
+            "Start/stop sound cues",
+            "Start with Windows",
+            "Automatically check for updates",
         ];
         let switch_ids = [
             ControlId::SwitchLive,
@@ -986,7 +986,7 @@ fn paint_settings(st: &mut SettingsState) {
             rt,
             res,
             l.btn_release_notes,
-            "Что нового",
+            "What's new",
             ButtonStyle::Subtle,
             st.hovered == Some(ControlId::ReleaseNotesBtn),
             st.focused == Some(ControlId::ReleaseNotesBtn),
@@ -1000,7 +1000,7 @@ fn paint_settings(st: &mut SettingsState) {
             rt,
             res,
             l.btn_import,
-            "Распознать аудио…",
+            "Transcribe audio...",
             ButtonStyle::Secondary,
             st.hovered == Some(ControlId::ImportBtn),
             st.focused == Some(ControlId::ImportBtn),
@@ -1012,7 +1012,7 @@ fn paint_settings(st: &mut SettingsState) {
             rt,
             res,
             l.btn_exit,
-            "Выход",
+            "Quit",
             ButtonStyle::GhostDanger,
             st.hovered == Some(ControlId::ExitBtn),
             st.focused == Some(ControlId::ExitBtn),
@@ -1024,7 +1024,7 @@ fn paint_settings(st: &mut SettingsState) {
             rt,
             res,
             l.btn_minimize,
-            "Свернуть",
+            "Minimize",
             ButtonStyle::Primary,
             st.hovered == Some(ControlId::MinimizeBtn),
             st.focused == Some(ControlId::MinimizeBtn),

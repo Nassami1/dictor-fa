@@ -1,6 +1,18 @@
 use std::collections::BTreeSet;
 
-use crate::hotkey::binding::{HotkeyBinding, TriggerMode, VK_ESCAPE, VK_LWIN, VK_RWIN};
+use crate::hotkey::binding::{
+    HotkeyBinding, ModifierKey, TriggerMode, VK_ESCAPE, VK_LCONTROL, VK_LWIN, VK_OEM_3, VK_RWIN,
+};
+
+/// Double-tap window for the Left-Ctrl hands-free toggle (brief §3).
+pub const DOUBLE_TAP_WINDOW_MS: u64 = 400;
+/// Fallback binding when Right Ctrl is unavailable: Ctrl + Backtick (brief §3).
+pub fn fallback_binding() -> HotkeyBinding {
+    HotkeyBinding {
+        modifiers: vec![ModifierKey::Ctrl],
+        key: Some(VK_OEM_3),
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DictationPhase {
@@ -54,6 +66,7 @@ pub struct HotkeyStateMachine {
     pressed_vks: BTreeSet<u32>,
     suppressed_vks: BTreeSet<u32>,
     wait_release_after_cancel: bool,
+    last_lctrl_tap_ms: Option<u64>,
 }
 
 impl HotkeyStateMachine {
@@ -61,13 +74,14 @@ impl HotkeyStateMachine {
         Self {
             binding: binding.normalized(),
             mode,
-            hold_threshold_ms: hold_threshold_ms.clamp(150, 1000) as u64,
+            hold_threshold_ms: hold_threshold_ms.clamp(100, 1000) as u64,
             paused: false,
             capturing: false,
             phase: DictationPhase::Idle,
             pressed_vks: BTreeSet::new(),
             suppressed_vks: BTreeSet::new(),
             wait_release_after_cancel: false,
+            last_lctrl_tap_ms: None,
         }
     }
 
@@ -83,7 +97,7 @@ impl HotkeyStateMachine {
     ) {
         self.binding = binding.normalized();
         self.mode = mode;
-        self.hold_threshold_ms = hold_threshold_ms.clamp(150, 1000) as u64;
+        self.hold_threshold_ms = hold_threshold_ms.clamp(100, 1000) as u64;
     }
 
     pub fn set_paused(&mut self, paused: bool) {
@@ -157,6 +171,58 @@ impl HotkeyStateMachine {
             self.wait_release_after_cancel = false;
         }
         if !ev.is_down {
+            // Left-Ctrl hands-free toggle (brief §3): a quick double-tap while
+            // idle arms hands-free; a double-tap while hands-free stops it.
+            // A single tap passes through untouched (never suppressed).
+            if ev.vk == VK_LCONTROL && !self.capturing && !self.paused {
+                let is_primary_lctrl = self
+                    .binding
+                    .modifiers
+                    .iter()
+                    .any(|m| m.matches_vk(VK_LCONTROL));
+                if !is_primary_lctrl {
+                    let cmd = match self.phase {
+                        DictationPhase::Idle => {
+                            let double = self.last_lctrl_tap_ms.is_some_and(|last| {
+                                ev.now_ms.saturating_sub(last) <= DOUBLE_TAP_WINDOW_MS
+                            });
+                            self.last_lctrl_tap_ms = Some(ev.now_ms);
+                            if double {
+                                self.phase = DictationPhase::RecordingHandsFree {
+                                    waiting_all_released: false,
+                                };
+                                self.last_lctrl_tap_ms = None;
+                                Some(HotkeyCommand::StartRecording)
+                            } else {
+                                None
+                            }
+                        }
+                        DictationPhase::RecordingHandsFree {
+                            waiting_all_released: false,
+                        } => {
+                            let double = self.last_lctrl_tap_ms.is_some_and(|last| {
+                                ev.now_ms.saturating_sub(last) <= DOUBLE_TAP_WINDOW_MS
+                            });
+                            self.last_lctrl_tap_ms = Some(ev.now_ms);
+                            if double {
+                                self.phase = DictationPhase::Finalizing;
+                                self.last_lctrl_tap_ms = None;
+                                Some(HotkeyCommand::StopAndFinalize)
+                            } else {
+                                None
+                            }
+                        }
+                        _ => None,
+                    };
+                    if cmd.is_some() {
+                        return HookOutcome {
+                            suppress_key: false,
+                            mask_win_start_menu: false,
+                            command: cmd,
+                        };
+                    }
+                }
+            }
             return HookOutcome {
                 suppress_key: self.suppressed_vks.remove(&ev.vk),
                 mask_win_start_menu: false,
@@ -284,15 +350,18 @@ impl HotkeyStateMachine {
 
     /// Проверяет, удовлетворена ли сейчас вся комбинация хоткея нажатыми клавишами.
     fn is_combo_active(&self) -> bool {
-        if !self.binding.is_valid() {
+        self.combo_active_for(&self.binding) || self.combo_active_for(&fallback_binding())
+    }
+
+    fn combo_active_for(&self, binding: &HotkeyBinding) -> bool {
+        if !binding.is_valid() {
             return false;
         }
-        let mods_ok = self
-            .binding
+        let mods_ok = binding
             .modifiers
             .iter()
             .all(|req| self.pressed_vks.iter().any(|&vk| req.matches_vk(vk)));
-        let key_ok = match self.binding.key {
+        let key_ok = match binding.key {
             Some(k) => self.pressed_vks.contains(&k),
             None => true,
         };
@@ -300,14 +369,13 @@ impl HotkeyStateMachine {
     }
 
     fn any_binding_key_pressed(&self) -> bool {
-        let any_mod = self
-            .pressed_vks
-            .iter()
-            .any(|&vk| self.binding.modifiers.iter().any(|key| key.matches_vk(vk)));
-        let key = self
-            .binding
-            .key
-            .is_some_and(|k| self.pressed_vks.contains(&k));
+        let fb = fallback_binding();
+        let any_mod = self.pressed_vks.iter().any(|&vk| {
+            self.binding.modifiers.iter().any(|key| key.matches_vk(vk))
+                || fb.modifiers.iter().any(|key| key.matches_vk(vk))
+        });
+        let key = self.binding.key.is_some_and(|k| self.pressed_vks.contains(&k))
+            || (fb.key.is_some_and(|k| self.pressed_vks.contains(&k)));
         any_mod || key
     }
 
@@ -328,7 +396,7 @@ impl HotkeyStateMachine {
         });
 
         // Если назначена основная (не-модификаторная) клавиша, например Space или F9, подавляем её ввод в окно.
-        if self.binding.key == Some(trigger_vk) {
+        if self.binding.key == Some(trigger_vk) || fallback_binding().key == Some(trigger_vk) {
             self.suppressed_vks.insert(trigger_vk);
             return (true, win_already_down);
         }
@@ -515,5 +583,74 @@ mod tests {
         let sp = sm.handle(key(VK_SPACE, true, 30));
         assert!(sp.suppress_key);
         assert_eq!(sp.command, Some(HotkeyCommand::StartRecording));
+    }
+
+    #[test]
+    fn double_tap_left_ctrl_toggles_hands_free() {
+        // Primary is Right-Ctrl hold; double-tap Left Ctrl toggles hands-free.
+        let binding = HotkeyBinding {
+            modifiers: vec![ModifierKey::RCtrl],
+            key: None,
+        };
+        let mut sm = HotkeyStateMachine::new(binding, TriggerMode::Hybrid, 250);
+
+        // Single LCtrl tap passes through, no command.
+        sm.handle(key(VK_LCONTROL, true, 100));
+        let tap1 = sm.handle(key(VK_LCONTROL, false, 150));
+        assert_eq!(tap1.command, None);
+        assert!(!tap1.suppress_key);
+
+        // Second quick tap (within window) starts hands-free.
+        sm.handle(key(VK_LCONTROL, true, 300));
+        let tap2 = sm.handle(key(VK_LCONTROL, false, 340));
+        assert_eq!(tap2.command, Some(HotkeyCommand::StartRecording));
+        assert_eq!(
+            sm.phase(),
+            DictationPhase::RecordingHandsFree {
+                waiting_all_released: false
+            }
+        );
+
+        // Double-tap again stops.
+        sm.handle(key(VK_LCONTROL, true, 2000));
+        let tap3 = sm.handle(key(VK_LCONTROL, false, 2040));
+        assert_eq!(tap3.command, None);
+        sm.handle(key(VK_LCONTROL, true, 2200));
+        let tap4 = sm.handle(key(VK_LCONTROL, false, 2240));
+        assert_eq!(tap4.command, Some(HotkeyCommand::StopAndFinalize));
+    }
+
+    #[test]
+    fn single_lctrl_tap_outside_window_does_not_toggle() {
+        let binding = HotkeyBinding {
+            modifiers: vec![ModifierKey::RCtrl],
+            key: None,
+        };
+        let mut sm = HotkeyStateMachine::new(binding, TriggerMode::Hybrid, 250);
+        sm.handle(key(VK_LCONTROL, true, 100));
+        sm.handle(key(VK_LCONTROL, false, 150));
+        // 600ms later: outside the 400ms double-tap window.
+        sm.handle(key(VK_LCONTROL, true, 700));
+        let out = sm.handle(key(VK_LCONTROL, false, 750));
+        assert_eq!(out.command, None);
+        assert_eq!(sm.phase(), DictationPhase::Idle);
+    }
+
+    #[test]
+    fn ctrl_backtick_fallback_starts_and_suppresses_backtick() {
+        let binding = HotkeyBinding {
+            modifiers: vec![ModifierKey::RCtrl],
+            key: None,
+        };
+        let mut sm = HotkeyStateMachine::new(binding, TriggerMode::PushToTalk, 250);
+
+        sm.handle(key(VK_LCONTROL, true, 100));
+        let tick = sm.handle(key(VK_OEM_3, true, 120));
+        assert!(tick.suppress_key);
+        assert_eq!(tick.command, Some(HotkeyCommand::StartRecording));
+
+        // Release of Backtick stops (release transition sees combo inactive).
+        let up = sm.handle(key(VK_OEM_3, false, 400));
+        assert_eq!(up.command, Some(HotkeyCommand::StopAndFinalize));
     }
 }

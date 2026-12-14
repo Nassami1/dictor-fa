@@ -7,6 +7,19 @@ use std::path::PathBuf;
 
 use crate::asr::engine::AsrEngine;
 
+/// `--version` / `-V` / `version`: print `dictor-fa <version>` and exit 0
+/// (brief §9 build loop). Checked before single-instance/GUI logic.
+pub fn parse_version_args(argv: &[String]) -> bool {
+    matches!(
+        argv.get(1).map(String::as_str),
+        Some("--version" | "-V" | "version")
+    )
+}
+
+pub fn print_version() {
+    println!("dictor-fa {}", crate::update::current_version());
+}
+
 pub struct TranscribeArgs {
     pub path: PathBuf,
     pub lang: Option<String>,

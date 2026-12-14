@@ -2,6 +2,8 @@
 /target/
 /dist/*
 !/dist/dictor.exe
+!/dist/dictor-fa.exe
+!/dist/SHA256SUMS.txt
 *.rs.bk
 *.rlib
 *.pdb
