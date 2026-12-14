@@ -1422,7 +1422,7 @@ mod win32_runner {
     use windows::core::{PCWSTR, w};
 
     use super::{AppCoordinator, DictationState, InternalEvent, WakeHandle, spawn_wake_bridge};
-    use crate::app::single_instance::CONTROLLER_WINDOW_CLASS;
+    use crate::app::single_instance::controller_window_class;
     use crate::asr::engine::AsrEngine;
     use crate::asr::worker::AsrWorkerHandle;
     use crate::hotkey::PlatformKeyboardHook;
@@ -1445,7 +1445,7 @@ mod win32_runner {
         unsafe {
             let hinst: HMODULE =
                 GetModuleHandleW(None).map_err(|e| format!("GetModuleHandleW failed: {e}"))?;
-            let class_w = wide_null(CONTROLLER_WINDOW_CLASS);
+            let class_w = wide_null(&controller_window_class());
             let wc = WNDCLASSEXW {
                 cbSize: std::mem::size_of::<WNDCLASSEXW>() as u32,
                 lpfnWndProc: Some(controller_wnd_proc),
