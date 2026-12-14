@@ -7,11 +7,14 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 const APP_DIR_NAME: &str = "TinyASR-FA";
+/// Pre-fork (RU build) data dir name; migrated on first run (see below).
+const LEGACY_APP_DIR_NAME: &str = "TinyASR Desktop";
 static NEXT_TEMP_FILE: AtomicU64 = AtomicU64::new(0);
+static MIGRATED: std::sync::Once = std::sync::Once::new();
 
 /// Возвращает каталог хранения пользовательских данных.
-/// На Windows: `%APPDATA%\TinyASR Desktop\`.
-/// На macOS: `~/Library/Application Support/TinyASR Desktop/`.
+/// На Windows: `%APPDATA%\TinyASR-FA\`.
+/// На macOS: `~/Library/Application Support/TinyASR-FA/`.
 /// Никогда не использует каталог расположения исполняемого файла.
 pub fn app_data_dir() -> io::Result<PathBuf> {
     #[cfg(target_os = "windows")]
@@ -46,6 +49,61 @@ pub fn app_data_dir() -> io::Result<PathBuf> {
     }
 }
 
+fn legacy_app_data_dir() -> io::Result<PathBuf> {
+    let current = app_data_dir()?;
+    Ok(current
+        .parent()
+        .map(|p| p.join(LEGACY_APP_DIR_NAME))
+        .unwrap_or(current))
+}
+
+/// Move legacy `TinyASR Desktop` data into `TinyASR-FA` (once per process).
+/// Renames the whole old dir when the new one doesn't exist yet; otherwise
+/// moves only files the new dir doesn't already have (never clobbers).
+fn migrate_legacy_dir() {
+    let (new_dir, old_dir) = match (app_data_dir(), legacy_app_data_dir()) {
+        (Ok(n), Ok(o)) => (n, o),
+        _ => return,
+    };
+    if !old_dir.is_dir() {
+        return;
+    }
+    if !new_dir.exists() {
+        // Fast path: wholesale rename.
+        if fs::rename(&old_dir, &new_dir).is_ok() {
+            return;
+        }
+    }
+    let _ = fs::create_dir_all(&new_dir);
+    move_missing(&old_dir, &new_dir);
+}
+
+fn move_missing(src: &Path, dst: &Path) {
+    let Ok(entries) = fs::read_dir(src) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let from = entry.path();
+        let to = dst.join(entry.file_name());
+        if from.is_dir() {
+            let _ = fs::create_dir_all(&to);
+            move_missing(&from, &to);
+        } else if !to.exists() {
+            let _ = fs::rename(&from, &to);
+        }
+    }
+}
+
+/// Ensure the app data dir exists (fresh-machine safe) and migrate legacy
+/// data. Call at startup before ANY write (config/history/log/checkpoint);
+/// idempotent and cheap to repeat.
+pub fn ensure_app_data_dir() -> io::Result<PathBuf> {
+    MIGRATED.call_once(migrate_legacy_dir);
+    let dir = app_data_dir()?;
+    fs::create_dir_all(&dir)?;
+    Ok(dir)
+}
+
 pub fn config_file_path() -> io::Result<PathBuf> {
     Ok(app_data_dir()?.join("config.json"))
 }
@@ -71,6 +129,10 @@ pub fn unix_time_ms() -> u64 {
 
 /// Атомарная запись файла через временный файл в той же директории.
 pub fn atomic_write(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    // Reuse the startup ensure: migrate + create the app dir first (on fresh
+    // machines the parent may not exist yet and the first write would fail
+    // with os error 5), then create the specific parent (e.g. Recordings/).
+    let _ = ensure_app_data_dir();
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)?;
     }
@@ -84,4 +146,49 @@ pub fn atomic_write(path: &Path, bytes: &[u8]) -> io::Result<()> {
         let _ = fs::remove_file(&tmp);
     }
     result
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn temp_root(tag: &str) -> PathBuf {
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_nanos();
+        std::env::temp_dir().join(format!("tinyasr_paths_{tag}_{nanos}"))
+    }
+
+    #[test]
+    fn move_missing_never_clobbers_and_recurses() {
+        let root = temp_root("move");
+        let old = root.join("TinyASR Desktop");
+        let new = root.join("TinyASR-FA");
+        fs::create_dir_all(old.join("Recordings")).unwrap();
+        fs::create_dir_all(new.join("Recordings")).unwrap();
+        fs::write(old.join("config.json"), b"old").unwrap();
+        fs::write(old.join("history.json"), b"hist").unwrap();
+        fs::write(new.join("config.json"), b"new").unwrap();
+        fs::write(old.join("Recordings").join("a.wav"), b"wav").unwrap();
+
+        move_missing(&old, &new);
+
+        assert_eq!(fs::read(new.join("config.json")).unwrap(), b"new");
+        assert_eq!(fs::read(new.join("history.json")).unwrap(), b"hist");
+        assert_eq!(
+            fs::read(new.join("Recordings").join("a.wav")).unwrap(),
+            b"wav"
+        );
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn atomic_write_creates_missing_parent_dirs() {
+        let root = temp_root("atomic");
+        let target = root.join("TinyASR-FA").join("nested").join("config.json");
+        atomic_write(&target, b"{}").expect("write into fresh dirs");
+        assert_eq!(fs::read(&target).unwrap(), b"{}");
+        let _ = fs::remove_dir_all(&root);
+    }
 }

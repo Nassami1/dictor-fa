@@ -181,6 +181,8 @@ pub(crate) struct AppCoordinator {
 
 impl AppCoordinator {
     fn init_storage() -> (UserConfig, HistoryStore, Option<PathBuf>, bool) {
+        // Ensure the data dir exists before any load/save below (fresh machines).
+        let _ = paths::ensure_app_data_dir();
         let config = UserConfig::load_default_location();
         // Task §3: log the loaded binding so a silent mismatch (RCtrl vs
         // RCtrl+VK vs Ctrl+Win) is visible instead of a dead background trigger.

@@ -48,6 +48,11 @@ fn show_error_box(msg: &str) {
 }
 
 fn main() {
+    // Fresh-machine safety (task): create the data dir (+ legacy migration)
+    // before ANY write — config/history/log/checkpoint/recordings all live
+    // under it, and a missing dir surfaces as os error 5 on first write.
+    let _ = tinyasr_desktop::storage::paths::ensure_app_data_dir();
+
     #[cfg(target_os = "windows")]
     unsafe {
         use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx};

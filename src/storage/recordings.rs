@@ -13,7 +13,7 @@ const SAMPLE_RATE: u32 = 16_000;
 static NEXT_ID: AtomicU64 = AtomicU64::new(0);
 
 pub fn folder() -> io::Result<PathBuf> {
-    Ok(paths::app_data_dir()?.join("Recordings"))
+    Ok(paths::ensure_app_data_dir()?.join("Recordings"))
 }
 
 /// Recordings folder with %TEMP% fallback (task §6): if the app-data
