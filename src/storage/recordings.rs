@@ -63,6 +63,7 @@ pub struct RecordingWriter {
     file: File,
     buffer: Vec<u8>,
     checkpoint: Instant,
+    checkpoint_failed: bool,
 }
 
 impl RecordingWriter {
@@ -76,6 +77,7 @@ impl RecordingWriter {
             file,
             buffer: Vec::new(),
             checkpoint: Instant::now(),
+            checkpoint_failed: false,
         })
     }
 
@@ -95,8 +97,28 @@ impl RecordingWriter {
         self.file.write_all(&self.buffer)?;
         self.recording.data_bytes.store(total, Ordering::Release);
         if self.checkpoint.elapsed() >= Duration::from_secs(1) {
-            write_header(&mut self.file, total)?;
-            self.checkpoint = Instant::now();
+            // Checkpoint header rewrite is best-effort: a transient
+            // AccessDenied (AV/indexer holding the WAV) must NOT kill the
+            // capture session or the hotkey — log once and keep recording.
+            // The final header is rewritten in finish() regardless.
+            match write_header(&mut self.file, total) {
+                Ok(()) => {
+                    self.checkpoint = Instant::now();
+                    self.checkpoint_failed = false;
+                }
+                Err(error) => {
+                    if !self.checkpoint_failed {
+                        self.checkpoint_failed = true;
+                        crate::storage::logger::log_event(
+                            crate::storage::logger::LogLevel::Warn,
+                            "recordings",
+                            format!("WAV checkpoint failed (continuing without it): {error}"),
+                        );
+                    }
+                    // Retry sooner on the next append.
+                    self.checkpoint = Instant::now() - Duration::from_millis(900);
+                }
+            }
         }
         Ok(())
     }

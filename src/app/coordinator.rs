@@ -179,6 +179,19 @@ pub(crate) struct AppCoordinator {
 impl AppCoordinator {
     fn init_storage() -> (UserConfig, HistoryStore, Option<PathBuf>, bool) {
         let config = UserConfig::load_default_location();
+        // Task §3: log the loaded binding so a silent mismatch (RCtrl vs
+        // RCtrl+VK vs Ctrl+Win) is visible instead of a dead background trigger.
+        log_event(
+            LogLevel::Info,
+            "hotkey",
+            format!(
+                "active binding={} mode={:?} threshold={}ms lang={:?}",
+                config.hotkey.display_label(),
+                config.trigger_mode,
+                config.hold_threshold_ms,
+                config.language_mode
+            ),
+        );
         let mut history = if config.persist_history {
             HistoryStore::load_default_location()
         } else {
@@ -1063,6 +1076,19 @@ impl AppCoordinator {
                     let _ = self.config.save_default_location();
                 }
                 self.settings.hide();
+                // Minimize must NOT pause the hook (task §2): refresh the
+                // tray tooltip so "armed + hotkey" is visible while hidden,
+                // and assert the state stays Idle (not Paused).
+                log_event(
+                    LogLevel::Info,
+                    "hotkey",
+                    format!(
+                        "minimized to tray; hook remains armed paused={} binding={}",
+                        self.paused,
+                        self.config.hotkey.display_label()
+                    ),
+                );
+                self.set_tray_state();
             }
             SettingsAction::ExitRequested => {
                 self.stop_mic_test();

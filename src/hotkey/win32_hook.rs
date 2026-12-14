@@ -60,6 +60,14 @@ impl Win32KeyboardHook {
         }
         .map_err(|e| format!("Не удалось установить WH_KEYBOARD_LL: {e}"))?;
 
+        // Lifetime is tied to the app (Win32KeyboardHook in the coordinator),
+        // never to any window's visibility (task §2).
+        crate::storage::logger::log_event(
+            crate::storage::logger::LogLevel::Info,
+            "hotkey",
+            format!("WH_KEYBOARD_LL installed handle={:p}", hhook.0),
+        );
+
         let stop_flag = Arc::new(std::sync::atomic::AtomicBool::new(false));
         let stop_clone = stop_flag.clone();
         // Периодический тик для перевода HoldPending -> PushToTalk ровно на пороге

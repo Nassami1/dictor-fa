@@ -212,11 +212,22 @@ impl TrayController {
                     };
                     (self.icon_idle_update, tip)
                 } else {
-                    (self.icon_idle, format!("Dictor-FA — Press {hotkey_label}"))
+                    // Tooltip shows the armed hotkey + state so minimized-to-
+                    // tray users can verify the hook is live (task §5).
+                    (
+                        self.icon_idle,
+                        format!("Dictor-FA — Hold {hotkey_label} to dictate (armed)"),
+                    )
                 }
             }
-            IconState::Listening => (self.icon_listening, "Dictor-FA — Recording...".to_string()),
-            IconState::Paused => (self.icon_paused, "Dictor-FA — Hotkey paused".to_string()),
+            IconState::Listening => (
+                self.icon_listening,
+                format!("Dictor-FA — Recording... (hold {hotkey_label})"),
+            ),
+            IconState::Paused => (
+                self.icon_paused,
+                "Dictor-FA — Hotkey paused (right-click tray to resume)".to_string(),
+            ),
         };
         let mut nid = NOTIFYICONDATAW {
             cbSize: std::mem::size_of::<NOTIFYICONDATAW>() as u32,
