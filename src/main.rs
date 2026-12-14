@@ -52,6 +52,28 @@ fn main() {
     // before ANY write — config/history/log/checkpoint/recordings all live
     // under it, and a missing dir surfaces as os error 5 on first write.
     let _ = tinyasr_desktop::storage::paths::ensure_app_data_dir();
+    {
+        use tinyasr_desktop::storage::logger::{LogLevel, log_event};
+        use tinyasr_desktop::storage::paths;
+        let status = paths::app_data_dir_status();
+        log_event(
+            LogLevel::Info,
+            "storage",
+            format!(
+                "app_data_dir resolved: primary={} effective={} fallback={} recordings={} config={} log={}{}",
+                status.primary.display(),
+                status.effective.display(),
+                status.used_fallback,
+                paths::app_data_dir_resolved().join("Recordings").display(),
+                paths::config_file_path().map(|p| p.display().to_string()).unwrap_or_default(),
+                paths::log_file_path().map(|p| p.display().to_string()).unwrap_or_default(),
+                match &status.primary_error {
+                    Some(e) => format!(" primary_error={e}"),
+                    None => String::new(),
+                }
+            ),
+        );
+    }
 
     #[cfg(target_os = "windows")]
     unsafe {

@@ -13,7 +13,7 @@ const SAMPLE_RATE: u32 = 16_000;
 static NEXT_ID: AtomicU64 = AtomicU64::new(0);
 
 pub fn folder() -> io::Result<PathBuf> {
-    Ok(paths::ensure_app_data_dir()?.join("Recordings"))
+    Ok(paths::app_data_dir_resolved().join("Recordings"))
 }
 
 /// Recordings folder with %TEMP% fallback (task §6): if the app-data
@@ -38,6 +38,20 @@ pub fn temp_folder() -> PathBuf {
     dir
 }
 
+fn to_base36(mut n: u128) -> String {
+    const DIGITS: &[u8] = b"0123456789abcdefghijklmnopqrstuvwxyz";
+    if n == 0 {
+        return "0".to_string();
+    }
+    let mut out = Vec::new();
+    while n > 0 {
+        out.push(DIGITS[(n % 36) as usize]);
+        n /= 36;
+    }
+    out.reverse();
+    String::from_utf8(out).unwrap_or_default()
+}
+
 pub struct Recording {
     path: PathBuf,
     data_bytes: AtomicU64,
@@ -50,9 +64,12 @@ impl Recording {
             .unwrap_or_default()
             .as_millis();
         let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
+        // Short filename (deep/space exe paths + MAX_PATH headroom, task):
+        // milliseconds in base36 (~8 chars) instead of zero-padded decimal.
         Arc::new(Self {
             path: dir.join(format!(
-                "dictation-{timestamp:013}-{}-{id:06}.wav",
+                "d{}-{}-{id}.wav",
+                to_base36(timestamp),
                 std::process::id()
             )),
             data_bytes: AtomicU64::new(0),

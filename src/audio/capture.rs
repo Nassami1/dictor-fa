@@ -238,26 +238,69 @@ fn run_capture(
         })
         .map_err(|error| format!("Не удалось открыть микрофон: {error}"))?;
 
-    let mut writer = recording
-        .map(RecordingWriter::create)
-        .transpose()
-        .map_err(|error| format!("Не удалось создать аудиозапись: {error}"))?;
+    // WAV writer with TEMP fallback (task): a storage failure (AccessDenied,
+    // long path, AV lock) must NEVER abort capture — retry once in %TEMP%,
+    // then run writerless (ASR still receives audio; checkpoint recovery
+    // simply has nothing to recover).
+    let mut writer = recording.and_then(|rec| {
+        match RecordingWriter::create(rec) {
+            Ok(w) => Some(w),
+            Err(error) => {
+                crate::storage::logger::log_event(
+                    crate::storage::logger::LogLevel::Warn,
+                    "audio",
+                    format!("WAV create failed ({error}); retrying in TEMP"),
+                );
+                let temp_rec = Recording::new(&crate::storage::recordings::temp_folder());
+                match RecordingWriter::create(temp_rec) {
+                    Ok(w) => Some(w),
+                    Err(temp_error) => {
+                        crate::storage::logger::log_event(
+                            crate::storage::logger::LogLevel::Warn,
+                            "audio",
+                            format!("WAV TEMP create failed ({temp_error}); recording without WAV"),
+                        );
+                        None
+                    }
+                }
+            }
+        }
+    });
+    let mut writer_failed_logged = false;
     let mut resampler = Resampler16k::new(rate);
-    let mut consume = |packet: &[f32]| -> Result<(), String> {
+    let mut consume = |packet: &[f32], writer: &mut Option<RecordingWriter>| {
         let (samples, level) = resampler.push(packet, 1);
-        if let Some(writer) = writer.as_mut() {
-            writer
-                .append(&samples)
-                .map_err(|error| format!("Ошибка записи WAV: {error}"))?;
+        if let Some(w) = writer.as_mut()
+            && let Err(error) = w.append(&samples)
+        {
+            if !writer_failed_logged {
+                writer_failed_logged = true;
+                crate::storage::logger::log_event(
+                    crate::storage::logger::LogLevel::Warn,
+                    "audio",
+                    format!("WAV append failed ({error}); switching writer to TEMP"),
+                );
+            }
+            // Switch to a fresh TEMP writer; keep capturing regardless.
+            let temp_rec = Recording::new(&crate::storage::recordings::temp_folder());
+            match RecordingWriter::create(temp_rec) {
+                Ok(new_writer) => *writer = Some(new_writer),
+                Err(temp_error) => {
+                    crate::storage::logger::log_event(
+                        crate::storage::logger::LogLevel::Warn,
+                        "audio",
+                        format!("WAV TEMP writer failed ({temp_error}); continuing without WAV"),
+                    );
+                    *writer = None;
+                }
+            }
         }
         status.level.store(level.to_bits(), Ordering::Relaxed);
         if !samples.is_empty() {
             status.started.store(true, Ordering::Release);
         }
-        Ok(())
     };
 
-    let mut storage_failed = false;
     let already_stopped = matches!(stop.try_recv(), Err(TryRecvError::Disconnected));
     let mut result = if already_stopped {
         Ok(())
@@ -279,38 +322,35 @@ fn run_capture(
                         result = Err("Микрофон перестал передавать звук".into());
                         break;
                     };
-                    let written = consume(&packet);
+                    consume(&packet, &mut writer);
                     let _ = packets.free.try_send(packet);
-                    if let Err(error) = written {
-                        storage_failed = true;
-                        result = Err(error);
-                        break;
-                    }
                 }
             }
         }
     }
     drop(stream);
     // WASAPI may hand us additional packets before its capture thread exits.
-    if !storage_failed {
-        for packet in packets.ready.try_iter() {
-            if let Err(error) = consume(&packet) {
-                storage_failed = true;
-                result = Err(error);
-                break;
-            }
-        }
+    for packet in packets.ready.try_iter() {
+        consume(&packet, &mut writer);
     }
-    if !storage_failed
-        && let Some(writer) = writer.as_mut()
-        && let Err(error) = writer.append(&resampler.finish())
+    if let Some(w) = writer.as_mut()
+        && let Err(error) = w.append(&resampler.finish())
     {
-        result = Err(format!("Ошибка записи WAV: {error}"));
+        // Final flush failure is logged, never fatal (capture already done).
+        crate::storage::logger::log_event(
+            crate::storage::logger::LogLevel::Warn,
+            "audio",
+            format!("WAV final append failed (continuing): {error}"),
+        );
     }
     if let Some(writer) = writer
         && let Err(error) = writer.finish()
     {
-        result = Err(format!("Не удалось завершить запись WAV: {error}"));
+        crate::storage::logger::log_event(
+            crate::storage::logger::LogLevel::Warn,
+            "audio",
+            format!("WAV finish failed (continuing): {error}"),
+        );
     }
     result
 }

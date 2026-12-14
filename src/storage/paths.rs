@@ -11,6 +11,20 @@ const APP_DIR_NAME: &str = "TinyASR-FA";
 const LEGACY_APP_DIR_NAME: &str = "TinyASR Desktop";
 static NEXT_TEMP_FILE: AtomicU64 = AtomicU64::new(0);
 static MIGRATED: std::sync::Once = std::sync::Once::new();
+static EFFECTIVE_DIR: std::sync::OnceLock<AppDirStatus> = std::sync::OnceLock::new();
+
+/// Outcome of resolving the effective app data dir (see `ensure_app_data_dir`).
+#[derive(Clone, Debug)]
+pub struct AppDirStatus {
+    /// Dir actually used for all app files (primary, or %TEMP% fallback).
+    pub effective: PathBuf,
+    /// APPDATA-based dir that would be used without fallback.
+    pub primary: PathBuf,
+    /// True when the primary dir could not be created and TEMP is used.
+    pub used_fallback: bool,
+    /// Why the primary failed (kind + message), for logging/UI.
+    pub primary_error: Option<String>,
+}
 
 /// Возвращает каталог хранения пользовательских данных.
 /// На Windows: `%APPDATA%\TinyASR-FA\`.
@@ -97,27 +111,69 @@ fn move_missing(src: &Path, dst: &Path) {
 /// Ensure the app data dir exists (fresh-machine safe) and migrate legacy
 /// data. Call at startup before ANY write (config/history/log/checkpoint);
 /// idempotent and cheap to repeat.
+///
+/// Resolution order: `%APPDATA%\TinyASR-FA`, then `%TEMP%\TinyASR-FA` if
+/// creating/writing the primary fails (e.g. wrong-profile APPDATA when
+/// launched elevated — suspect (a) in the bug report). The chosen dir is
+/// cached and returned by every subsequent call (and by `app_data_dir_resolved`).
 pub fn ensure_app_data_dir() -> io::Result<PathBuf> {
+    if let Some(status) = EFFECTIVE_DIR.get() {
+        return Ok(status.effective.clone());
+    }
     MIGRATED.call_once(migrate_legacy_dir);
-    let dir = app_data_dir()?;
-    fs::create_dir_all(&dir)?;
-    Ok(dir)
+    let primary = app_data_dir()?;
+    let status = match fs::create_dir_all(&primary) {
+        Ok(()) => AppDirStatus {
+            effective: primary.clone(),
+            primary,
+            used_fallback: false,
+            primary_error: None,
+        },
+        Err(error) => {
+            let fallback = temp_app_data_dir();
+            let _ = fs::create_dir_all(&fallback);
+            AppDirStatus {
+                effective: fallback,
+                primary,
+                used_fallback: true,
+                primary_error: Some(format!("{error}")),
+            }
+        }
+    };
+    let _ = EFFECTIVE_DIR.set(status);
+    Ok(EFFECTIVE_DIR.get().unwrap().effective.clone())
+}
+
+/// `%TEMP%\TinyASR-FA` (fallback root when the APPDATA dir is unusable).
+fn temp_app_data_dir() -> PathBuf {
+    std::env::temp_dir().join(APP_DIR_NAME)
+}
+
+/// The effective dir chosen by `ensure_app_data_dir` (resolves lazily).
+pub fn app_data_dir_status() -> AppDirStatus {
+    let _ = ensure_app_data_dir();
+    EFFECTIVE_DIR.get().unwrap().clone()
+}
+
+/// Effective app data dir (primary or TEMP fallback, already ensured).
+pub fn app_data_dir_resolved() -> PathBuf {
+    app_data_dir_status().effective
 }
 
 pub fn config_file_path() -> io::Result<PathBuf> {
-    Ok(app_data_dir()?.join("config.json"))
+    Ok(app_data_dir_resolved().join("config.json"))
 }
 
 pub fn history_file_path() -> io::Result<PathBuf> {
-    Ok(app_data_dir()?.join("history.json"))
+    Ok(app_data_dir_resolved().join("history.json"))
 }
 
 pub fn draft_file_path() -> io::Result<PathBuf> {
-    Ok(app_data_dir()?.join("draft.json"))
+    Ok(app_data_dir_resolved().join("draft.json"))
 }
 
 pub fn log_file_path() -> io::Result<PathBuf> {
-    Ok(app_data_dir()?.join("app.log"))
+    Ok(app_data_dir_resolved().join("app.log"))
 }
 
 pub fn unix_time_ms() -> u64 {

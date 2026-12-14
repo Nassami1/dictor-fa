@@ -524,11 +524,26 @@ mod imp {
     }
 
     pub fn reveal_file_in_file_manager(path: &Path) -> Result<(), String> {
-        std::process::Command::new("explorer.exe")
-            .arg(format!("/select,{}", path.display()))
-            .spawn()
-            .map(|_| ())
-            .map_err(|e| format!("Не удалось открыть проводник: {e}"))
+        // ShellExecute with the parent dir as a discrete wide string: no
+        // command-line joining, so spaces/long paths can't break parsing
+        // (explorer "/select,<path>" splits on spaces/commas — task fix).
+        let target = path.parent().unwrap_or(path);
+        let target_w = wide_null(&target.to_string_lossy());
+        let res = unsafe {
+            ShellExecuteW(
+                None,
+                w!("open"),
+                PCWSTR(target_w.as_ptr()),
+                PCWSTR::null(),
+                PCWSTR::null(),
+                SW_SHOWNORMAL,
+            )
+        };
+        if res.0 as isize <= 32 {
+            Err("Не удалось открыть проводник".into())
+        } else {
+            Ok(())
+        }
     }
 
     pub fn downloads_dir() -> Result<PathBuf, String> {

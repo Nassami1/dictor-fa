@@ -113,6 +113,7 @@ struct SettingsLayout {
     divider_y: f32,
     update_status: RectF,
     update_progress: RectF,
+    paths_line: RectF,
     btn_update: RectF,
     btn_release_notes: RectF,
     btn_import: RectF,
@@ -157,7 +158,7 @@ fn compute_settings_layout() -> SettingsLayout {
         vu_meter: RectF::xywh(inner_x + 62.0, 287.0 + sh, inner_w - 166.0, 10.0),
         btn_mic_test: RectF::xywh(inner_x + inner_w - 96.0, 280.0 + sh, 96.0, 26.0),
 
-        card_system: RectF::xywh(pad, 324.0 + sh, cw, 166.0),
+        card_system: RectF::xywh(pad, 324.0 + sh, cw, 184.0),
         switch_rows: [
             RectF::xywh(inner_x, 354.0 + sh, inner_w, 25.0),
             RectF::xywh(inner_x, 379.0 + sh, inner_w, 25.0),
@@ -173,12 +174,13 @@ fn compute_settings_layout() -> SettingsLayout {
         divider_y: 458.0 + sh,
         update_status: RectF::xywh(inner_x, 463.0 + sh, 224.0, 20.0),
         update_progress: RectF::xywh(inner_x, 483.0 + sh, 224.0, 3.5),
+        paths_line: RectF::xywh(inner_x, 489.0 + sh, inner_w, 14.0),
         btn_update: RectF::xywh(inner_x + inner_w - 172.0, 462.0 + sh, 90.0, 22.0),
         btn_release_notes: RectF::xywh(inner_x + inner_w - 78.0, 462.0 + sh, 78.0, 22.0),
 
-        btn_import: RectF::xywh(pad, 498.0 + sh, 168.0, 32.0),
-        btn_exit: RectF::xywh(w - pad - 208.0, 498.0 + sh, 92.0, 32.0),
-        btn_minimize: RectF::xywh(w - pad - 108.0, 498.0 + sh, 108.0, 32.0),
+        btn_import: RectF::xywh(pad, 516.0 + sh, 168.0, 32.0),
+        btn_exit: RectF::xywh(w - pad - 208.0, 516.0 + sh, 92.0, 32.0),
+        btn_minimize: RectF::xywh(w - pad - 108.0, 516.0 + sh, 108.0, 32.0),
     }
 }
 
@@ -1128,6 +1130,21 @@ fn paint_settings(st: &mut SettingsState) {
         draw_text(rt, &status_txt, &res.fmt_caption, l.update_status, status_col);
         if let Some(pct) = st.update_status.download_percent() {
             draw_progress_bar(rt, l.update_progress, pct, &p);
+        }
+
+        // Real resolved data paths (small grey) — task: prove where files go.
+        {
+            let status = crate::storage::paths::app_data_dir_status();
+            let paths_txt = if status.used_fallback {
+                format!(
+                    "Data: {} (TEMP fallback; primary {} failed)",
+                    status.effective.display(),
+                    status.primary.display()
+                )
+            } else {
+                format!("Data: {}", status.effective.display())
+            };
+            draw_text(rt, &paths_txt, &res.fmt_caption, l.paths_line, p.text_muted);
         }
 
         let (upd_label, upd_enabled) = st.update_btn_info();
