@@ -1,20 +1,26 @@
 use crate::clipboard::paste::copy_text_to_clipboard;
 use crate::storage::history::HistoryItem;
 use super::WM_APP_TRAY_CALLBACK;
+use crate::storage::logger::{LogLevel, log_event};
 use crate::ui::icon::{IconState, create_status_icon, create_status_icon_with_badge};
 use crate::update::UpdateStatus;
-use windows::Win32::Foundation::{HWND, POINT};
+use windows::Win32::Foundation::{GetLastError, HWND, POINT};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::Shell::{
-    NIF_ICON, NIF_INFO, NIF_MESSAGE, NIF_TIP, NIIF_INFO, NIM_ADD, NIM_DELETE, NIM_MODIFY,
+    NIF_GUID, NIF_ICON, NIF_INFO, NIF_MESSAGE, NIF_TIP, NIIF_INFO, NIM_ADD, NIM_DELETE, NIM_MODIFY,
     NOTIFYICONDATAW, Shell_NotifyIconW,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     AppendMenuW, CopyIcon, CreatePopupMenu, DestroyIcon, DestroyMenu, GetCursorPos, HICON, HMENU,
-    MF_CHECKED, MF_GRAYED, MF_POPUP, MF_SEPARATOR, MF_STRING, MF_UNCHECKED, PostMessageW,
+    IsWindow, MF_CHECKED, MF_GRAYED, MF_POPUP, MF_SEPARATOR, MF_STRING, MF_UNCHECKED, PostMessageW,
     SetForegroundWindow, TPM_BOTTOMALIGN, TPM_LEFTALIGN, TPM_RETURNCMD, TrackPopupMenu, WM_NULL,
 };
-use windows::core::PCWSTR;
+use windows::core::{GUID, PCWSTR};
+
+/// Stable tray identity (brief fix order §5): Win11 prefers NIF_GUID lookups.
+const TRAY_GUID: GUID = GUID::from_u128(0x8f3a_2c4d_6e1b_4a9f_b3c7_5d2e_8a4f_1b6c);
+const TRAY_UID: u32 = 1;
+const NIM_ADD_ATTEMPTS: u32 = 4;
 
 pub const CMD_OPEN_SETTINGS: usize = 1001;
 pub const CMD_TOGGLE_PAUSE: usize = 1002;
@@ -90,25 +96,78 @@ impl TrayController {
         let icon_listening = create_status_icon(IconState::Listening)?;
         let icon_paused = create_status_icon(IconState::Paused)?;
 
+        let is_window = unsafe { IsWindow(Some(hwnd)).as_bool() };
+        log_event(
+            LogLevel::Info,
+            "tray",
+            format!(
+                "install start hwnd={:p} is_window={is_window} icon_idle={:p} icon_update={:p} icon_listening={:p} icon_paused={:p}",
+                hwnd.0,
+                icon_idle.0,
+                icon_idle_update.0,
+                icon_listening.0,
+                icon_paused.0
+            ),
+        );
+
         let mut nid = NOTIFYICONDATAW {
             cbSize: std::mem::size_of::<NOTIFYICONDATAW>() as u32,
             hWnd: hwnd,
-            uID: 1,
-            uFlags: NIF_ICON | NIF_MESSAGE | NIF_TIP,
+            uID: TRAY_UID,
+            uFlags: NIF_ICON | NIF_MESSAGE | NIF_TIP | NIF_GUID,
             uCallbackMessage: WM_APP_TRAY_CALLBACK,
             hIcon: icon_idle,
+            guidItem: TRAY_GUID,
             ..Default::default()
         };
         copy_wide_slice(&mut nid.szTip, "Dictor-FA — Ready to dictate");
 
+        // Clear any stale entry for this identity first (e.g. a crashed
+        // previous instance or the old dictor.exe tray-resident), then retry
+        // NIM_ADD: Explorer transiently rejects adds right after boot/shell
+        // restart. Every attempt is logged with GetLastError.
         unsafe {
-            if !Shell_NotifyIconW(NIM_ADD, &nid).as_bool() {
+            let _ = Shell_NotifyIconW(NIM_DELETE, &nid);
+        }
+        let mut last_error = 0u32;
+        let mut added = false;
+        for attempt in 1..=NIM_ADD_ATTEMPTS {
+            let ok = unsafe { Shell_NotifyIconW(NIM_ADD, &nid).as_bool() };
+            last_error = unsafe { GetLastError().0 };
+            log_event(
+                if ok {
+                    LogLevel::Info
+                } else {
+                    LogLevel::Warn
+                },
+                "tray",
+                format!("NIM_ADD attempt {attempt}/{NIM_ADD_ATTEMPTS} ok={ok} last_error={last_error}"),
+            );
+            if ok {
+                added = true;
+                break;
+            }
+            if attempt < NIM_ADD_ATTEMPTS {
+                std::thread::sleep(std::time::Duration::from_millis(500));
+            }
+        }
+        if !added {
+            log_event(
+                LogLevel::Error,
+                "tray",
+                format!(
+                    "NIM_ADD failed after {NIM_ADD_ATTEMPTS} attempts (last_error={last_error}, is_window={is_window})"
+                ),
+            );
+            unsafe {
                 let _ = DestroyIcon(icon_idle);
                 let _ = DestroyIcon(icon_idle_update);
                 let _ = DestroyIcon(icon_listening);
                 let _ = DestroyIcon(icon_paused);
-                return Err("Could not add tray icon".into());
             }
+            return Err(format!(
+                "Could not add tray icon (error {last_error})"
+            ));
         }
 
         Ok(Self {
@@ -122,6 +181,21 @@ impl TrayController {
             notified_tag: None,
             installed: true,
         })
+    }
+
+    /// Tray-less fallback: all operations become no-ops (`installed=false`).
+    pub fn uninstalled(hwnd: HWND) -> Self {
+        Self {
+            hwnd,
+            icon_idle: HICON::default(),
+            icon_idle_update: HICON::default(),
+            icon_listening: HICON::default(),
+            icon_paused: HICON::default(),
+            current_state: IconState::Idle,
+            update_status: UpdateStatus::Idle,
+            notified_tag: None,
+            installed: false,
+        }
     }
 
     pub fn set_state(&mut self, state: IconState, hotkey_label: &str) {
@@ -147,9 +221,10 @@ impl TrayController {
         let mut nid = NOTIFYICONDATAW {
             cbSize: std::mem::size_of::<NOTIFYICONDATAW>() as u32,
             hWnd: self.hwnd,
-            uID: 1,
-            uFlags: NIF_ICON | NIF_TIP,
+            uID: TRAY_UID,
+            uFlags: NIF_ICON | NIF_TIP | NIF_GUID,
             hIcon: hicon,
+            guidItem: TRAY_GUID,
             ..Default::default()
         };
         copy_wide_slice(&mut nid.szTip, &tip);
@@ -172,9 +247,10 @@ impl TrayController {
             let mut nid = NOTIFYICONDATAW {
                 cbSize: std::mem::size_of::<NOTIFYICONDATAW>() as u32,
                 hWnd: self.hwnd,
-                uID: 1,
-                uFlags: NIF_INFO,
+                uID: TRAY_UID,
+                uFlags: NIF_INFO | NIF_GUID,
                 dwInfoFlags: NIIF_INFO,
+                guidItem: TRAY_GUID,
                 ..Default::default()
             };
             copy_wide_slice(&mut nid.szInfoTitle, "Dictor-FA — Update available");
@@ -314,7 +390,9 @@ impl Drop for TrayController {
             let nid = NOTIFYICONDATAW {
                 cbSize: std::mem::size_of::<NOTIFYICONDATAW>() as u32,
                 hWnd: self.hwnd,
-                uID: 1,
+                uID: TRAY_UID,
+                uFlags: NIF_GUID,
+                guidItem: TRAY_GUID,
                 ..Default::default()
             };
             unsafe {

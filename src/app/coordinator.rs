@@ -1413,7 +1413,20 @@ mod win32_runner {
             InternalEvent::Settings,
         )?;
 
-        let mut tray = TrayController::install(hwnd)?;
+        // Tray is important but not fatal (brief fix §5): if Explorer keeps
+        // rejecting the icon, run tray-less (dictation + first-run Settings
+        // still work) instead of exiting with an error dialog.
+        let mut tray = match TrayController::install(hwnd) {
+            Ok(tray) => tray,
+            Err(error) => {
+                crate::storage::logger::log_event(
+                    crate::storage::logger::LogLevel::Error,
+                    "tray",
+                    format!("tray unavailable, continuing without it: {error}"),
+                );
+                TrayController::uninstalled(hwnd)
+            }
+        };
         tray.set_state(IconState::Idle, &config.hotkey.display_label());
 
         let overlay = OverlayWindow::create()?;

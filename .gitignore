@@ -14,6 +14,8 @@
 vendor-deps/
 .mingw-local/
 .mingw.7z
+.smoke-appdata/
+.smoke-appdata2/
 silence.wav
 jfk.wav
 fa-sample.mp3
