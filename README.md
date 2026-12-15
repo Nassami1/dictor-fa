@@ -1,99 +1,89 @@
-# Dictor-FA — آفلاین گفتار به متن فارسی روی Rust (`tinyasr`)
+# Dictor-FA — Offline Persian Speech-to-Text with Rust (`tinyasr`)
 
 [![Rust](https://img.shields.io/badge/Made%20with-Rust-orange.svg)](#)
-[![Engine: tinyasr](https://img.shields.io/badge/Model-tinyasr%20(Zipformer2%20en--fa)-blue.svg)](#مدل-و-پشته)
-[![VAD: Silero VAD](https://img.shields.io/badge/VAD-Silero%20VAD-green.svg)](#مدل-و-پشته)
-[![Platform: Windows x64](https://img.shields.io/badge/Platform-Windows%2010%2F11%20x64-0078D6.svg)](#دانلود-و-اجرا)
+[![Engine: tinyasr](https://img.shields.io/badge/Model-tinyasr%20(Zipformer2%20en--fa)-blue.svg)](#model-and-stack)
+[![VAD: Silero VAD](https://img.shields.io/badge/VAD-Silero%20VAD-green.svg)](#model-and-stack)
+[![Platform: Windows x64](https://img.shields.io/badge/Platform-Windows%2010%2F11%20x64-0078D6.svg)](#download-and-run)
 [![Latest Release](https://img.shields.io/github/v/release/Nassami1/dictor-fa?label=Release&color=2563EB)](https://github.com/Nassami1/dictor-fa/releases/latest)
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/License-GPL--3.0--or--later-brightgreen.svg)](LICENSE)
 
-**Dictor-FA** — دیکتهٔ گفتاری **کاملاً آفلاین** فارسی (و انگلیسی) برای **Windows 10/11 x64** روی Rust خالص: نگه دارید، صحبت کنید، رها کنید — متن در هر فیلد متنی (Notepad، Telegram، مرورگرها، ChatGPT، Obsidian، ترمینال‌ها) چسبانده می‌شود. بدون Python، Electron، FFmpeg، سرور محلی یا کارت گرافیک (**0 GB VRAM**)، بدون شبکه و بدون نیاز به دسترسی مدیر (no admin).
+**Dictor-FA** is a completely **offline Persian and English dictation app for Windows 10/11 x64**, written in pure Rust. Hold a key, speak, release the key, and the recognized text is pasted into any focused text field — Notepad, Telegram, web browsers, ChatGPT, Obsidian, terminals, and more. It does not require Python, Electron, FFmpeg, a local server, a GPU, network access, or administrator rights.
 
-مدل **[tinyasr](https://github.com/dkaraush/tinyasr) (`en-fa`, Zipformer2, 60M پارامتر, `int4`)** با نقطه‌گذاری و حروف بزرگ داخلی، به‌همراه **Silero VAD**، داخل یک فایل اجرایی واحد (~۳۶ مگابایت) جاسازی شده است.
+The **[tinyasr](https://github.com/dkaraush/tinyasr) (`en-fa`, Zipformer2, 60M parameters, `int4`)** model, including built-in punctuation and capitalization, and **Silero VAD** are embedded in a single executable of approximately 36 MB.
 
 <p align="center">
   <sub>
-    آخرین انتشار: <a href="https://github.com/Nassami1/dictor-fa/releases/latest"><img src="https://img.shields.io/github/v/release/Nassami1/dictor-fa?display_name=tag&amp;label=latest&amp;color=2563EB" alt="آخرین انتشار" valign="middle" /></a> ·
-    همهٔ فایل‌ها: <a href="https://github.com/Nassami1/dictor-fa/releases/latest">GitHub Releases</a> ·
+    Latest release: <a href="https://github.com/Nassami1/dictor-fa/releases/latest"><img src="https://img.shields.io/github/v/release/Nassami1/dictor-fa?display_name=tag&amp;label=latest&amp;color=2563EB" alt="Latest release" valign="middle" /></a> ·
+    All files: <a href="https://github.com/Nassami1/dictor-fa/releases/latest">GitHub Releases</a> ·
     <a href="https://github.com/Nassami1/dictor-fa/releases/latest/download/SHA256SUMS.txt"><code>SHA256SUMS.txt</code></a>
   </sub>
 </p>
 
 ---
 
-## دانلود و اجرا
+## Download and run
 
-- **نصب‌کننده (پیشنهادی):** [`dictor-fa-setup-0.3.1.exe`](https://github.com/Nassami1/dictor-fa/releases/latest/download/dictor-fa-setup-0.3.1.exe) — نصب per-user در `%LOCALAPPDATA%\Programs\dictor-fa`، **بدون ادمین**، میانبر Start Menu (و Desktop اختیاری)، گزینهٔ autostart اختیاری. چون بیلد امضاشده نیست، SmartScreen ممکن است هشدار دهد: **More info → Run anyway**.
-- **نسخهٔ پرتابل:** [`dictor-fa.exe`](https://github.com/Nassami1/dictor-fa/releases/latest/download/dictor-fa.exe) — بدون نصب، بدون DLL، فقط اجرا کنید. آینهٔ داخل ریپو: [`dist/dictor-fa.exe`](dist/dictor-fa.exe).
-- **macOS:** این فورک روی Windows متمرکز است؛ نسخهٔ macOS از شاخهٔ upstream (`sefga/dictor-tinyasr`) قابل ساخت است (به بخش «ساخت از سورس» نگاه کنید).
+- **Setup installer (recommended):** [`dictor-fa-setup-0.3.1.exe`](https://github.com/Nassami1/dictor-fa/releases/latest/download/dictor-fa-setup-0.3.1.exe) — installs per user into `%LOCALAPPDATA%\Programs\dictor-fa`, **without administrator rights**. It creates a Start Menu shortcut, offers an optional Desktop shortcut and an optional autostart task. Because the build is unsigned, Windows SmartScreen may display a warning: choose **More info → Run anyway**.
+- **Portable version:** [`dictor-fa.exe`](https://github.com/Nassami1/dictor-fa/releases/latest/download/dictor-fa.exe) — no installation, no DLL files, just run it. A mirror is available in this repository at [`dist/dictor-fa.exe`](dist/dictor-fa.exe).
+- **macOS:** This fork focuses on Windows. The macOS build can be produced from the upstream source (`sefga/dictor-tinyasr`); see [Build from source](#build-from-source).
 
-**اجرا:** پس از دانلود کافی است فایل را اجرا کنید — نیازی به نصب وابستگی نیست (CRT استاتیک، بدون `VCRUNTIME140.dll`). داده‌ها و تنظیمات در `%APPDATA%\TinyASR-FA` ذخیره می‌شوند (اگر پوشهٔ قدیمی `TinyASR Desktop` وجود داشته باشد، هنگام اولین اجرا به‌صورت خودکار مهاجرت می‌کند). کنار فایل اجرایی چیزی نوشته نمی‌شود.
+**Running the app:** after downloading, simply launch the executable. No dependencies need to be installed because the Windows build uses a static CRT and does not require `VCRUNTIME140.dll`. Settings and user data are stored in `%APPDATA%\TinyASR-FA`. If the legacy `TinyASR Desktop` folder exists, it is migrated automatically on first launch. The application does not write files next to the executable.
 
-### کنترل‌ها
+### Controls
 
-| عمل | میانبر |
+| Action | Shortcut |
 | :--- | :--- |
-| نگه‌دارید برای صحبت، رها کنید برای ثبت | **Hold Right-Ctrl** |
-| هندزفری (شروع/توقف با دوبار ضربه) | **Double-tap Left-Ctrl** |
-| پشتیبان وقتی Right-Ctrl در دسترس نیست | **Ctrl+Win** |
-| لغو دیکته | **Esc** |
-| دیکته داخل خود برنامه (بدون hotkey/تری) | دکمهٔ **Hold to Talk** در بخش **DICTATE NOW** پنجرهٔ تنظیمات |
+| Hold to talk, release to commit | **Hold Right-Ctrl** |
+| Hands-free mode, toggled by a double tap | **Double-tap Left-Ctrl** |
+| Fallback when Right-Ctrl is unavailable | **Ctrl+Win** |
+| Cancel dictation | **Esc** |
+| Dictate inside the app without a hotkey or tray icon | **Hold to Talk** button in the **DICTATE NOW** section of Settings |
 
-نگه‌داشتن کمتر از ۲۵۰ میلی‌ثانیه یک ضربهٔ عادی Ctrl است و هیچ چیزی را فعال نمی‌کند. در حین نگه‌داشتن، یک pill شناور کنار ماوس (بدون گرفتن فوکوس) با نقطهٔ قرمز ضربان‌دار، موج RMS زنده، تایمر و متن جزئی زنده نمایش داده می‌شود؛ با رها کردن، «Writing...» و سپس commit با beam-4 کامل انجام می‌شود.
+Holding the key for less than 250 milliseconds is treated as an ordinary Ctrl tap and does not start dictation. While dictation is active, a floating pill appears near the cursor without taking focus. It shows a pulsing red dot, a live RMS waveform, an elapsed timer, the language, and partial live text. On release, the pill shows “Writing...” and the final beam-4 result is committed.
 
-### خط فرمان (CLI)
+### Command line
 
 ```powershell
 dictor-fa transcribe <file> [--lang fa|en|auto] [--srt]
 ```
 
-ترانسکریپت آفلاین هر فایل صوتی (WAV, MP3, M4A, Opus, Ogg Vorbis, FLAC, AIFF, CAF, MP4, WebM) به stdout؛ با `--srt` خروجی SubRip با تایمینگ کلمه‌ای. زبان پیش‌فرض در تنظیمات روی **Auto (FA+EN)** است.
+This transcribes an audio file offline to standard output. Supported input includes WAV, MP3, M4A, Opus, Ogg Vorbis, FLAC, AIFF, CAF, MP4, and WebM. Use `--srt` for SubRip output with word-level timings. The default recognition language in Settings is **Auto (FA+EN)**.
 
 ---
 
-## English summary
+## Features
 
-**Dictor-FA** is a **Rust-based** (`100% native Rust + Win32/Direct2D/WASAPI`), single-binary **offline Persian-first** speech-to-text & audio transcription app for **Windows 10/11 x64**, powered by **[tinyasr](https://github.com/dkaraush/tinyasr)** (**Zipformer2 `en-fa`**, 60M params, `int4`) and **Silero VAD**.
-
-- **Downloads**: [Setup installer](https://github.com/Nassami1/dictor-fa/releases/latest/download/dictor-fa-setup-0.3.1.exe) (per-user, no admin) · [Portable exe](https://github.com/Nassami1/dictor-fa/releases/latest/download/dictor-fa.exe) (no install) · [All release assets](https://github.com/Nassami1/dictor-fa/releases/latest)
-- **Zero dependencies**: single ~36 MiB `dictor-fa.exe` (static CRT `+crt-static`, no `VCRUNTIME140.dll`; no Python/Electron/GPU required).
-- **Hotkey**: hold **Right-Ctrl** (250 ms tap guard) to talk, release to commit; double-tap **Left-Ctrl** for hands-free (15-min cap); **Ctrl+Win** fallback; **Esc** cancels. In-app DICTATE NOW box works with no hotkey/tray at all.
-- **Built for weak CPUs**: `threads = (cores - 1).clamp(1, 4)`, `low_cpu` on ≤4 cores with full `beam = 4` finalization, `Eco` badge in the pill; MMCSS `"Audio"` capture priority.
-- **Data-safe & offline**: WAV checkpointing + crash recovery, clipboard snapshot/restore (preserves screenshots/files/HTML/RTF), pure-Rust file transcription via Symphonia.
-- **License**: **GNU GPL v3.0 or later** (`GPL-3.0-or-later`). Source + `Cargo.lock` in repo.
+- **Offline Persian-first recognition:** the embedded `en-fa` Zipformer2 model supports Persian, English, and automatic FA+EN selection with punctuation and capitalization.
+- **Global push-to-talk:** hold Right-Ctrl anywhere to dictate; release to finalize and paste. Double-tap Left-Ctrl for hands-free dictation with a 15-minute cap, use Ctrl+Win as a fallback, and press Esc to cancel.
+- **In-app DICTATE NOW box:** hold the on-screen button to record, watch partial results stream into the transcript box, then copy the beam-4 final text with **Copy** or clear it with **Clear**. This path does not require the global hotkey or tray icon.
+- **Floating pill:** a Direct2D overlay with a 2 Hz pulsing red dot, live RMS waveform, partial transcript, elapsed timer, language tag, and an `Eco` badge on low-core systems. It hides automatically 600 ms after a successful commit. No-speech and error states use an amber notification.
+- **Safe paste and clipboard restore:** before pasting, the current clipboard contents are captured and restored afterward, including images, files, HTML, and RTF. If pasting fails, the text remains available for manual copying.
+- **Crash-resistant recordings:** audio is checkpointed to WAV while recording. If a checkpoint or recording write fails, dictation continues and storage falls back to `%TEMP%` where possible.
+- **Independent of the main window:** the global keyboard hook is tied to the application lifetime, not to window visibility. Minimizing Settings to the tray does not pause interception. The tray tooltip shows the active hotkey and armed/paused state.
+- **Per-user single instance:** the mutex and controller window class include a hash of the current user's SID, avoiding collisions with the upstream application or another elevation/session. A second launch focuses the existing instance instead of opening another one.
+- **File transcription:** transcribe supported audio files from the GUI or command line, concurrently with live dictation, with optional SRT output.
+- **Low-resource friendly:** decoder threads use `(cores - 1).clamp(1, 4)`, preserving at least one core for the operating system and audio capture. Systems with four or fewer logical cores use a lower-power mode while retaining full beam-4 finalization.
 
 ---
 
-## مدل و پشته
+## Model and stack
 
-| مؤلفه | فناوری / مدل | جزئیات |
+| Component | Technology / model | Details |
 | :--- | :--- | :--- |
-| **زبان و UI** | **Rust** + Win32 / Direct2D (Windows) | کد نیتیو خالص، بدون Electron/Node/Python و بدون DLL شخص ثالث |
-| **موتور ASR** | **[`tinyasr`](https://github.com/dkaraush/tinyasr)** (`vendor/tinyasr/`, commit `074a3276`) | Rust خالص، zero dependency، SIMD، streaming + نهایی‌سازی `beam = 4` |
-| **مدل آکوستیک** | **`en-fa`** (`Zipformer2`, 60M پارامتر, `int4`) | ~۲۸.۷ MiB gzip؛ نقطه‌گذاری و حروف بزرگ داخلی؛ آموزش روی YODAS v3 (`CC BY 3.0`) |
-| **تشخیص گفتار (VAD)** | **Silero VAD** (`silero_vad.onnx.gz`) | برش سکوت و تعیین مرز جمله |
-| **ضبط صدا** | **WASAPI** (`cpal`) + **MMCSS `"Audio"`** | نخ اختصاصی پیش‌پردازش 16kHz، صف lock-free |
-| **دی‌کدر فایل** | **Symphonia** + **`symphonia-opus`** | Rust خالص، بدون FFmpeg |
-
-## بهینه‌سازی برای سخت‌افزار ضعیف
-
-1. **پروفایل خودکار CPU:** نخ‌های دی‌کودر `(هسته‌ها − ۱).clamp(1, 4)` — همیشه حداقل یک هسته برای سیستم آزاد است. روی ≤۴ هسته، `low_cpu` فعال می‌شود (بازخوانی کمتر هنگام دیکته) ولی متن نهایی همیشه با `beam = 4` کامل ساخته می‌شود.
-2. **بدون کار در کال‌بک WASAPI:** کال‌بک فقط بسته‌های خام را در پول قفل‌-آزاد می‌ریزد (بدون allocation و resample) تا `Xrun`ها گفتار را از دست ندهند.
-3. **حالت Auto (FA + EN):** پیش‌فرض دو‌زبانه با بار دی‌کودر کمتر.
-
-## قابلیت‌ها و حفاظت داده
-
-- **Pill شناور بدون گرفتن فوکوس** (`WS_EX_NOACTIVATE` + TOPMOST): نقطهٔ قرمز ضربان‌دار 2Hz، موج RMS، برچسب زبان + تایمر، متن جزئی زنده، نشان `Eco` روی CPU ضعیف. وضعیت‌ها: Listening → Writing → پنهان‌شدن خودکار ۶۰۰ms پس از commit موفق؛ خطا/بدون گفتار: پیام کهربایی «No speech — try again».
-- **چسباندن امن:** متن با snapshot کامل کلیپ‌بورد (از جمله تصویر/فایل/HTML/RTF) چسبانده و کلیپ‌بورد پس از ۵۰۰ms بازگردانده می‌شود؛ در صورت شکست، متن در pill با راهنمای `Ctrl+C to copy` می‌ماند.
-- **ضد crash:** چک‌پوینت دوره‌ای WAV + بازیابی از `draft.json` هنگام استارت. خطای نوشتن چک‌پوینت (مثلاً قفل AV) دیکته را نمی‌کشد — به `%TEMP%` fallback می‌کند.
-- **بدون وابستگی به پنجرهٔ اصلی:** هوک سراسری به طول عمر برنامه گره خورده است، نه نمایش پنجره؛ minimize به tray هوک را متوقف نمی‌کند. تولتیپ tray میانبر فعال و وضعیت armed را نشان می‌دهد.
-- **تک‌نمونهٔ per-user:** mutex و کلاس پنجره دارای هش SID کاربر هستند — با `dictor.exe` بالادستی و با اجرای elevated/admin برخورد نمی‌کنند؛ اجرای دوم فقط نمونهٔ موجود را focus می‌کند.
+| **Language and UI** | **Rust** + Win32 / Direct2D (Windows) | Native code only; no Electron, Node.js, Python, or third-party DLLs |
+| **ASR engine** | **[`tinyasr`](https://github.com/dkaraush/tinyasr)** (`vendor/tinyasr/`, commit `074a3276`) | Pure Rust, zero dependencies, SIMD acceleration, streaming plus two-pass `beam = 4` finalization |
+| **Acoustic model** | **`en-fa`** (`Zipformer2`, 60M parameters, `int4`) | About 28.7 MiB compressed; built-in punctuation and capitalization; trained primarily on YODAS v3 (`CC BY 3.0`) |
+| **Voice activity detection** | **Silero VAD** (`silero_vad.onnx.gz`) | Removes silence and identifies utterance boundaries |
+| **Audio capture** | **WASAPI** (`cpal`) + MMCSS `"Audio"` | Dedicated 16 kHz preprocessing thread and lock-free packet queue |
+| **File decoding** | **Symphonia** + **`symphonia-opus`** | Pure Rust; no external FFmpeg installation required |
 
 ---
 
-## ساخت از سورس (لوکال)
+## Build from source
 
-پیش‌نیاز Windows: **Rust (MSVC toolchain)** + **Visual Studio Build Tools** با **Windows SDK**. مدل‌ها و سورس `tinyasr` داخل ریپو هستند (`assets/models/`, `vendor/tinyasr/`)؛ به‌روزرسانی از بالادستی:
+### Windows
+
+Prerequisites: **Rust with the MSVC toolchain** and **Visual Studio Build Tools** including the Windows SDK. The `tinyasr` source and compressed models are already included in `assets/models/` and `vendor/tinyasr/`. To refresh them from upstream:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\fetch-models.ps1
@@ -103,13 +93,23 @@ cargo test --release --locked --offline
 cargo build --release --locked --offline
 ```
 
-خروجی: `target\release\dictor-fa.exe`. ساخت Setup:
+The executable is produced at:
 
-```powershell
-iscc installer\installer.iss   # Inno Setup 6؛ خروجی در installer\Output\
+```text
+target\release\dictor-fa.exe
 ```
 
-ساخت macOS (از سورس upstream، Apple Silicon):
+To build the Inno Setup installer after building the executable and staging `dist\` (`dictor-fa.exe`, `LICENSE`, `NOTICE`, and `SHA256SUMS.txt`), install Inno Setup 6 and run:
+
+```powershell
+iscc installer\installer.iss
+```
+
+The generated installer is written to `installer\Output\`.
+
+### macOS
+
+This fork's release pipeline focuses on Windows. A macOS build can be produced from the upstream Apple Silicon source:
 
 ```bash
 cargo clippy --no-deps --all-targets --locked -- -D warnings
@@ -119,17 +119,17 @@ bash scripts/build-macos-app.sh --package
 
 ### CI
 
-`.github/workflows/windows.yml`: روی هر push به `master` — build استاتیک-CRT + بررسی مدل + Clippy + smoke خط فرمان (silence) + آرتیفکت exe؛ جاب `installer` جداگانه Setup را با Inno می‌سازد. روی تگ `v*` یک GitHub Release با `dictor-fa.exe` + `dictor-fa-setup-<ver>.exe` + `SHA256SUMS.txt` + `LICENSE` + `NOTICE` منتشر می‌شود.
+`.github/workflows/windows.yml` runs on pushes to `master` and on `v*` tags. It verifies the models, runs checks and Clippy, builds the static-CRT release executable, performs a silent-transcribe CLI smoke test, and uploads the executable. A separate installer job builds the per-user Inno Setup package. Tagged releases publish `dictor-fa.exe`, `dictor-fa-setup-<version>.exe`, `SHA256SUMS.txt`, `LICENSE`, and `NOTICE`.
 
 ---
 
-## مجوز و انتساب
+## License and attribution
 
-این پروژه با مجوز **GNU GPL v3.0 or later** (`GPL-3.0-or-later`) منتشر می‌شود — متن کامل در [`LICENSE`](LICENSE). جزئیات در [`NOTICE`](NOTICE) و [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md):
+This project is licensed under the **GNU General Public License v3.0 or later** (`GPL-3.0-or-later`). See [`LICENSE`](LICENSE), [`NOTICE`](NOTICE), and [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md).
 
-| مؤلفه | مجوز | منبع |
+| Component | License | Source |
 | :--- | :--- | :--- |
-| **tinyasr + مدل `en-fa.tzf.gz`** | `GPL-3.0-or-later` | [dkaraush/tinyasr](https://github.com/dkaraush/tinyasr) (commit `074a3276`); آموزش عمدتاً روی [ESPnet YODAS v3](https://huggingface.co/datasets/espnet/yodas3) — `CC BY 3.0` |
+| **tinyasr + `en-fa.tzf.gz` model** | `GPL-3.0-or-later` | [dkaraush/tinyasr](https://github.com/dkaraush/tinyasr) (commit `074a3276`); trained primarily on [ESPnet YODAS v3](https://huggingface.co/datasets/espnet/yodas3), `CC BY 3.0` |
 | **Silero VAD (`silero_vad.onnx.gz`)** | `MIT` | [snakers4/silero-vad](https://github.com/snakers4/silero-vad) |
 | **Symphonia / symphonia-opus** | `MPL-2.0` | [pdeljanov/Symphonia](https://github.com/pdeljanov/Symphonia) |
-| **cpal, windows-rs, crossbeam-channel, serde, flate2 و...** | `Apache-2.0` / `MIT` / `BSD` / `ISC` / `Zlib` / `Unlicense` | فهرست کامل و متن مجوزها در [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md)؛ نسخه‌های دقیق در `Cargo.lock` |
+| **cpal, windows-rs, crossbeam-channel, serde, flate2, and others** | `Apache-2.0` / `MIT` / `BSD` / `ISC` / `Zlib` / `Unlicense` | Full inventory and license texts in [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md); exact versions are locked in `Cargo.lock` |
