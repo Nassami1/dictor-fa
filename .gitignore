@@ -14,8 +14,17 @@
 vendor-deps/
 .mingw-local/
 .mingw.7z
+.inno-local/
+.inno-setup.exe
+installer/Output/
+installer/install.log
 .smoke-appdata/
 .smoke-appdata2/
+.smoke-box/
+.smoke-double/
+.smoke-install-appdata/
+.install-smoke/
+.diag-appdata*/
 silence.wav
 jfk.wav
 fa-sample.mp3

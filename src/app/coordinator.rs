@@ -482,7 +482,7 @@ impl AppCoordinator {
                         .chain(std::iter::once(0))
                         .collect();
                     let body: Vec<u16> = format!(
-                        "Dictor-FA {}\nOffline speech-to-text (tinyasr en-fa + Silero VAD).\nHold {} to dictate (FA/EN), double-tap Left Ctrl for hands-free.\nData: %APPDATA%\\TinyASR-FA\nGPL-3.0-or-later.",
+                        "Dictor-FA {}\nOffline speech-to-text (tinyasr en-fa + Silero VAD).\nHold {} to dictate (FA/EN), double-tap Left Ctrl for hands-free.\nData: %APPDATA%\\TinyASR-FA\nSource: {REPO_URL}\nGPL-3.0-or-later.",
                         crate::update::current_version(),
                         self.config.hotkey.display_label()
                     )
