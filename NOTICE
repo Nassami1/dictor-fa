@@ -1,5 +1,12 @@
-Dictor (tinyasr-desktop)
+Dictor-FA (tinyasr-desktop fork)
 Copyright (C) 2026 Mikhail Sokolskii and TinyASR Desktop Contributors
+Fork changes (sefga/dictor-tinyasr): en-fa model default (Persian-first,
+FA/EN/Auto), Right-Ctrl hold-to-talk default with 250 ms tap guard +
+Ctrl+Win fallback + double-tap Left-Ctrl hands-free, %APPDATA%\TinyASR-FA
+data dir with legacy migration, per-user single-instance mutex, in-app
+DICTATE NOW box, `dictor-fa transcribe` CLI, per-user Inno Setup installer
+(installer/installer.iss), English Windows UI. Source:
+https://github.com/sefga/dictor-tinyasr
 
 This program is free software: you can redistribute it and/or modify
 it under the terms of the GNU General Public License as published by
@@ -20,7 +27,7 @@ Third-Party Components, Models & License Notices
    Pinned commit: 074a32767c4e9a1088355399156372b38ee09354
    License: GNU General Public License v3.0 or later (GPL-3.0-or-later)
    Vendored source: vendor/tinyasr/ (with verbatim vendor/tinyasr/LICENSE)
-   Embedded model: assets/models/en-ru-uk.tzf.gz (Zipformer2, 63M params, int4)
+   Embedded model: assets/models/en-fa.tzf.gz (Zipformer2, 60M params, int4)
    Training dataset attribution (per upstream tinyasr): trained primarily on
    YODAS v3 (https://huggingface.co/datasets/espnet/yodas3, ESPnet, CC BY 3.0).
 
