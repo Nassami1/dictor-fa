@@ -94,9 +94,13 @@ pub fn run_transcribe(args: TranscribeArgs) -> i32 {
         None,
     ) {
         Ok(text) => {
-            print!("{text}");
+            // Write without panicking on a closed pipe (EPIPE): a downstream
+            // `head`/closed pwsh pipe must not crash the CLI (CI caught this).
+            use std::io::Write;
+            let mut out = std::io::stdout().lock();
+            let _ = out.write_all(text.as_bytes());
             if !args.srt && !text.ends_with('\n') {
-                println!();
+                let _ = out.write_all(b"\n");
             }
             0
         }

@@ -657,6 +657,15 @@ impl SettingsWindow {
         st.meter_mic.set_level(0.0, false);
     }
 
+    // DICTATE NOW box stubs (Windows-only UI in this cut; the coordinator
+    // calls these unconditionally, so they must exist on macOS too).
+    pub fn set_dictate_partial(&self, _text: &str) {}
+    pub fn set_dictate_final(&self, _text: &str) {}
+    pub fn set_dictate_status(&self, _status: &str) {}
+    pub fn dictate_text(&self) -> String {
+        String::new()
+    }
+
     pub fn set_update_status(&self, status: &UpdateStatus) {
         let mut st = self.state.borrow_mut();
         st.update_status = status.clone();

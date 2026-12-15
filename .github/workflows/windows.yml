@@ -37,10 +37,10 @@ jobs:
         run: |
           # 1.5s of 16 kHz mono silence must exit 0 with empty output.
           python -c "import wave; w=wave.open('silence.wav','wb'); w.setnchannels(1); w.setsampwidth(2); w.setframerate(16000); w.writeframes(bytes(48000)); w.close()"
-          $out = & "target/release/dictor-fa.exe" transcribe silence.wav --lang fa
+          $out = (& "target/release/dictor-fa.exe" transcribe silence.wav --lang fa | Out-String)
           if ($LASTEXITCODE -ne 0) { throw "transcribe exited $LASTEXITCODE" }
           if ($out.Trim() -ne "") { throw "expected empty transcript, got: $out" }
-          $out = & "target/release/dictor-fa.exe" transcribe silence.wav --lang fa --srt
+          $out = (& "target/release/dictor-fa.exe" transcribe silence.wav --lang fa --srt | Out-String)
           if ($LASTEXITCODE -ne 0) { throw "transcribe --srt exited $LASTEXITCODE" }
           if ($out.Trim() -ne "") { throw "expected empty SRT, got: $out" }
           Write-Host "transcribe CLI smoke passed"
