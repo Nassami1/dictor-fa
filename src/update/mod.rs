@@ -12,7 +12,7 @@ use crossbeam_channel::{Sender, unbounded};
 use crate::storage::logger::{LogLevel, log_event};
 use crate::storage::paths;
 
-pub const REPO_URL: &str = "https://github.com/sefga/dictor-tinyasr";
+pub const REPO_URL: &str = "https://github.com/Nassami1/dictor-fa";
 pub const CHECK_INTERVAL_MS: u64 = 24 * 60 * 60 * 1000;
 
 /// Тройка стабильной семантической версии `MAJOR.MINOR.PATCH`.
@@ -600,7 +600,7 @@ mod tests {
     #[test]
     fn parses_tag_from_github_redirect_url() {
         let parsed = parse_release_tag_from_url(
-            "https://github.com/sefga/dictor-tinyasr/releases/tag/v0.3.1/?ref=1#top",
+            "https://github.com/Nassami1/dictor-fa/releases/tag/v0.3.1/?ref=1#top",
         );
         assert_eq!(
             parsed,
@@ -613,8 +613,8 @@ mod tests {
                 }
             ))
         );
-        assert!(parse_release_tag_from_url("https://github.com/sefga/dictor-tinyasr/releases/tag/v0.4.0-rc1").is_none());
-        assert!(parse_release_tag_from_url("https://github.com/sefga/dictor-tinyasr/releases").is_none());
+        assert!(parse_release_tag_from_url("https://github.com/Nassami1/dictor-fa/releases/tag/v0.4.0-rc1").is_none());
+        assert!(parse_release_tag_from_url("https://github.com/Nassami1/dictor-fa/releases").is_none());
     }
 
     #[test]

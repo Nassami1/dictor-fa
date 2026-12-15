@@ -16,7 +16,7 @@
 #define AppName "Dictor-FA"
 #define AppExeName "dictor-fa.exe"
 #define AppPublisher "Dictor-FA contributors"
-#define AppURL "https://github.com/sefga/dictor-tinyasr"
+#define AppURL "https://github.com/Nassami1/dictor-fa"
 
 [Setup]
 AppId={{8E4A1C2D-7B3F-4E5A-9C1D-2F6A8B0E4D51}

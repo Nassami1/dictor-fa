@@ -4,7 +4,7 @@
 [![Engine: tinyasr](https://img.shields.io/badge/Model-tinyasr%20(Zipformer2%20en--fa)-blue.svg)](#مدل-و-پشته)
 [![VAD: Silero VAD](https://img.shields.io/badge/VAD-Silero%20VAD-green.svg)](#مدل-و-پشته)
 [![Platform: Windows x64](https://img.shields.io/badge/Platform-Windows%2010%2F11%20x64-0078D6.svg)](#دانلود-و-اجرا)
-[![Latest Release](https://img.shields.io/github/v/release/sefga/dictor-tinyasr?label=Release&color=2563EB)](https://github.com/sefga/dictor-tinyasr/releases/latest)
+[![Latest Release](https://img.shields.io/github/v/release/Nassami1/dictor-fa?label=Release&color=2563EB)](https://github.com/Nassami1/dictor-fa/releases/latest)
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/License-GPL--3.0--or--later-brightgreen.svg)](LICENSE)
 
 **Dictor-FA** — دیکتهٔ گفتاری **کاملاً آفلاین** فارسی (و انگلیسی) برای **Windows 10/11 x64** روی Rust خالص: نگه دارید، صحبت کنید، رها کنید — متن در هر فیلد متنی (Notepad، Telegram، مرورگرها، ChatGPT، Obsidian، ترمینال‌ها) چسبانده می‌شود. بدون Python، Electron، FFmpeg، سرور محلی یا کارت گرافیک (**0 GB VRAM**)، بدون شبکه و بدون نیاز به دسترسی مدیر (no admin).
@@ -13,9 +13,9 @@
 
 <p align="center">
   <sub>
-    آخرین انتشار: <a href="https://github.com/sefga/dictor-tinyasr/releases/latest"><img src="https://img.shields.io/github/v/release/sefga/dictor-tinyasr?display_name=tag&amp;label=latest&amp;color=2563EB" alt="آخرین انتشار" valign="middle" /></a> ·
-    همهٔ فایل‌ها: <a href="https://github.com/sefga/dictor-tinyasr/releases/latest">GitHub Releases</a> ·
-    <a href="https://github.com/sefga/dictor-tinyasr/releases/latest/download/SHA256SUMS.txt"><code>SHA256SUMS.txt</code></a>
+    آخرین انتشار: <a href="https://github.com/Nassami1/dictor-fa/releases/latest"><img src="https://img.shields.io/github/v/release/Nassami1/dictor-fa?display_name=tag&amp;label=latest&amp;color=2563EB" alt="آخرین انتشار" valign="middle" /></a> ·
+    همهٔ فایل‌ها: <a href="https://github.com/Nassami1/dictor-fa/releases/latest">GitHub Releases</a> ·
+    <a href="https://github.com/Nassami1/dictor-fa/releases/latest/download/SHA256SUMS.txt"><code>SHA256SUMS.txt</code></a>
   </sub>
 </p>
 
@@ -23,8 +23,8 @@
 
 ## دانلود و اجرا
 
-- **نصب‌کننده (پیشنهادی):** [`dictor-fa-setup-0.3.1.exe`](https://github.com/sefga/dictor-tinyasr/releases/latest/download/dictor-fa-setup-0.3.1.exe) — نصب per-user در `%LOCALAPPDATA%\Programs\dictor-fa`، **بدون ادمین**، میانبر Start Menu (و Desktop اختیاری)، گزینهٔ autostart اختیاری. چون بیلد امضاشده نیست، SmartScreen ممکن است هشدار دهد: **More info → Run anyway**.
-- **نسخهٔ پرتابل:** [`dictor-fa.exe`](https://github.com/sefga/dictor-tinyasr/releases/latest/download/dictor-fa.exe) — بدون نصب، بدون DLL، فقط اجرا کنید. آینهٔ داخل ریپو: [`dist/dictor-fa.exe`](dist/dictor-fa.exe).
+- **نصب‌کننده (پیشنهادی):** [`dictor-fa-setup-0.3.1.exe`](https://github.com/Nassami1/dictor-fa/releases/latest/download/dictor-fa-setup-0.3.1.exe) — نصب per-user در `%LOCALAPPDATA%\Programs\dictor-fa`، **بدون ادمین**، میانبر Start Menu (و Desktop اختیاری)، گزینهٔ autostart اختیاری. چون بیلد امضاشده نیست، SmartScreen ممکن است هشدار دهد: **More info → Run anyway**.
+- **نسخهٔ پرتابل:** [`dictor-fa.exe`](https://github.com/Nassami1/dictor-fa/releases/latest/download/dictor-fa.exe) — بدون نصب، بدون DLL، فقط اجرا کنید. آینهٔ داخل ریپو: [`dist/dictor-fa.exe`](dist/dictor-fa.exe).
 - **macOS:** این فورک روی Windows متمرکز است؛ نسخهٔ macOS از شاخهٔ upstream (`sefga/dictor-tinyasr`) قابل ساخت است (به بخش «ساخت از سورس» نگاه کنید).
 
 **اجرا:** پس از دانلود کافی است فایل را اجرا کنید — نیازی به نصب وابستگی نیست (CRT استاتیک، بدون `VCRUNTIME140.dll`). داده‌ها و تنظیمات در `%APPDATA%\TinyASR-FA` ذخیره می‌شوند (اگر پوشهٔ قدیمی `TinyASR Desktop` وجود داشته باشد، هنگام اولین اجرا به‌صورت خودکار مهاجرت می‌کند). کنار فایل اجرایی چیزی نوشته نمی‌شود.
@@ -55,7 +55,7 @@ dictor-fa transcribe <file> [--lang fa|en|auto] [--srt]
 
 **Dictor-FA** is a **Rust-based** (`100% native Rust + Win32/Direct2D/WASAPI`), single-binary **offline Persian-first** speech-to-text & audio transcription app for **Windows 10/11 x64**, powered by **[tinyasr](https://github.com/dkaraush/tinyasr)** (**Zipformer2 `en-fa`**, 60M params, `int4`) and **Silero VAD**.
 
-- **Downloads**: [Setup installer](https://github.com/sefga/dictor-tinyasr/releases/latest/download/dictor-fa-setup-0.3.1.exe) (per-user, no admin) · [Portable exe](https://github.com/sefga/dictor-tinyasr/releases/latest/download/dictor-fa.exe) (no install) · [All release assets](https://github.com/sefga/dictor-tinyasr/releases/latest)
+- **Downloads**: [Setup installer](https://github.com/Nassami1/dictor-fa/releases/latest/download/dictor-fa-setup-0.3.1.exe) (per-user, no admin) · [Portable exe](https://github.com/Nassami1/dictor-fa/releases/latest/download/dictor-fa.exe) (no install) · [All release assets](https://github.com/Nassami1/dictor-fa/releases/latest)
 - **Zero dependencies**: single ~36 MiB `dictor-fa.exe` (static CRT `+crt-static`, no `VCRUNTIME140.dll`; no Python/Electron/GPU required).
 - **Hotkey**: hold **Right-Ctrl** (250 ms tap guard) to talk, release to commit; double-tap **Left-Ctrl** for hands-free (15-min cap); **Ctrl+Win** fallback; **Esc** cancels. In-app DICTATE NOW box works with no hotkey/tray at all.
 - **Built for weak CPUs**: `threads = (cores - 1).clamp(1, 4)`, `low_cpu` on ≤4 cores with full `beam = 4` finalization, `Eco` badge in the pill; MMCSS `"Audio"` capture priority.
