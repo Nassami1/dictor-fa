@@ -2,6 +2,8 @@ name: windows-build
 on:
   push:
     branches: [main, master]
+    tags:
+      - "v*"
   workflow_dispatch:
 jobs:
   build:
@@ -105,9 +107,21 @@ jobs:
           Copy-Item LICENSE, NOTICE -Destination release-assets/
           Push-Location release-assets
           (Get-FileHash dictor-fa.exe -Algorithm SHA256).Hash + "  dictor-fa.exe" | Out-File SHA256SUMS.txt -Encoding ascii
+          Get-ChildItem dictor-fa-setup-*.exe | ForEach-Object {
+            (Get-FileHash $_.Name -Algorithm SHA256).Hash + "  $($_.Name)" | Out-File SHA256SUMS.txt -Encoding ascii -Append
+          }
           Get-Content SHA256SUMS.txt
           Pop-Location
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
+          name: "Dictor-FA ${{ github.ref_name }}"
+          body: |
+            Dictor-FA ${{ github.ref_name }} — offline Persian dictation (tinyasr en-fa).
+            Portable: dictor-fa.exe (no install, no DLL, no network).
+            Setup: dictor-fa-setup-${{ github.ref_name }}.exe (per-user, no admin).
+            Hold Right-Ctrl to talk, release to commit. Double-tap Left-Ctrl = hands-free. Ctrl+Win fallback.
+            GPL-3.0-or-later. Source + Cargo.lock in repo. Models: en-fa 60M int4 (YODAS v3 CC-BY-3.0), Silero VAD MIT.
+            SmartScreen: unsigned build → More info → Run anyway.
+            SHA256 in SHA256SUMS.txt.
           files: release-assets/*

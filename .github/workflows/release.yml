@@ -1,9 +1,8 @@
 name: Release
 
 on:
-  push:
-    tags:
-      - "v*"
+  # Tag releases are published by windows.yml (exe + Setup). This workflow is
+  # kept for manual macOS/Windows builds via workflow_dispatch only.
   workflow_dispatch:
 
 jobs:
