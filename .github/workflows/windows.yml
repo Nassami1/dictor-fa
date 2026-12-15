@@ -63,10 +63,29 @@ jobs:
       - name: Install Inno Setup
         shell: pwsh
         run: |
-          $url = "https://github.com/jrsoftware/issrc/releases/download/is-6_4_3/innosetup-6.4.3.exe"
-          Invoke-WebRequest $url -OutFile "$env:RUNNER_TEMP\innosetup.exe"
-          & "$env:RUNNER_TEMP\innosetup.exe" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR="$env:RUNNER_TEMP\Inno"
-          if (-not (Test-Path "$env:RUNNER_TEMP\Inno\ISCC.exe")) { throw "ISCC.exe not found after Inno install" }
+          # Windows runners ship Inno Setup 6 preinstalled; use it when present,
+          # otherwise download 6.4.3 with retries (bare Invoke-WebRequest has
+          # flaked with 404s on the redirect chain).
+          $preinstalled = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (Test-Path $preinstalled) {
+            "ISCC_PATH=$preinstalled" | Out-File -Append $env:GITHUB_ENV -Encoding ascii
+            Write-Host "using preinstalled Inno: $preinstalled"
+          } else {
+            $url = "https://github.com/jrsoftware/issrc/releases/download/is-6_4_3/innosetup-6.4.3.exe"
+            for ($i = 1; $i -le 3; $i++) {
+              try {
+                Invoke-WebRequest $url -OutFile "$env:RUNNER_TEMP\innosetup.exe" -TimeoutSec 300
+                break
+              } catch {
+                if ($i -eq 3) { throw }
+                Write-Host "download attempt $i failed ($($_.Exception.Message)); retrying"
+                Start-Sleep -Seconds 10
+              }
+            }
+            & "$env:RUNNER_TEMP\innosetup.exe" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR="$env:RUNNER_TEMP\Inno"
+            if (-not (Test-Path "$env:RUNNER_TEMP\Inno\ISCC.exe")) { throw "ISCC.exe not found after Inno install" }
+            "ISCC_PATH=$env:RUNNER_TEMP\Inno\ISCC.exe" | Out-File -Append $env:GITHUB_ENV -Encoding ascii
+          }
       - name: Stage installer inputs
         shell: pwsh
         run: |
@@ -78,7 +97,7 @@ jobs:
       - name: Compile installer
         shell: pwsh
         run: |
-          & "$env:RUNNER_TEMP\Inno\ISCC.exe" installer/installer.iss "/DAppVersion=$env:APP_VERSION" "/DSourceDir=$PWD/dist"
+          & "$env:ISCC_PATH" installer/installer.iss "/DAppVersion=$env:APP_VERSION" "/DSourceDir=$PWD/dist"
           if ($LASTEXITCODE -ne 0) { throw "ISCC failed with exit $LASTEXITCODE" }
           Get-Item installer/Output/*.exe | ForEach-Object { Write-Host "$($_.Name) $($_.Length) bytes" }
       - uses: actions/upload-artifact@v4
