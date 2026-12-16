@@ -1,4 +1,4 @@
-# Dictor-FA — Offline Persian Speech-to-Text with Rust (`tinyasr`)
+# Dictor-FA : Offline Persian Speech-to-Text with Rust (تبدیل گفتار به متن فارسی آفلاین)
 
 [![Rust](https://img.shields.io/badge/Made%20with-Rust-orange.svg)](#)
 [![Engine: tinyasr](https://img.shields.io/badge/Model-tinyasr%20(Zipformer2%20en--fa)-blue.svg)](#model-and-stack)
