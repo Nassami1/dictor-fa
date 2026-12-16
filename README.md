@@ -38,7 +38,7 @@ The **[tinyasr](https://github.com/dkaraush/tinyasr) (`en-fa`, Zipformer2, 60M p
 - **macOS:** This fork focuses on Windows. The macOS build can be produced from the upstream source (`sefga/dictor-tinyasr`); see [Build from source](#build-from-source).
 
 
-نصب‌کننده‌ی ست‌آپ (توصیه‌شده): dictor-fa-setup-0.3.1.exe — برای هر کاربر در %LOCALAPPDATA%\Programs\dictor-fa، بدون دسترسی مدیر، نصب می‌شود. این برنامه یک میانبر در منوی استارت ایجاد می‌کند، یک میانبر دسکتاپ اختیاری و یک وظیفه‌ی شروع خودکار اختیاری ارائه می‌دهد. از آنجایی که این نسخه امضا نشده است، Windows SmartScreen ممکن است هشداری را نمایش دهد: اطلاعات بیشتر → به هر حال اجرا را انتخاب کنید.
+نصب‌کننده‌ی ست‌آپ (توصیه‌شده): dictor-fa-setup-0.3.1.exe — برای هر کاربر در  بدون دسترسی مدیر، نصب می‌شود. این برنامه یک میانبر در منوی استارت ایجاد می‌کند، یک میانبر دسکتاپ اختیاری و یک وظیفه‌ی شروع خودکار اختیاری ارائه می‌دهد. از آنجایی که این نسخه امضا نشده است، Windows SmartScreen ممکن است هشداری را نمایش دهد: اطلاعات بیشتر → به هر حال اجرا را انتخاب کنید.
 
 **Running the app:** after downloading, simply launch the executable. No dependencies need to be installed because the Windows build uses a static CRT and does not require `VCRUNTIME140.dll`. Settings and user data are stored in `%APPDATA%\TinyASR-FA`. If the legacy `TinyASR Desktop` folder exists, it is migrated automatically on first launch. The application does not write files next to the executable.
 
