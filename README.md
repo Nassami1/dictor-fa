@@ -7,7 +7,17 @@
 [![Latest Release](https://img.shields.io/github/v/release/Nassami1/dictor-fa?label=Release&color=2563EB)](https://github.com/Nassami1/dictor-fa/releases/latest)
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/License-GPL--3.0--or--later-brightgreen.svg)](LICENSE)
 
+ <img width="2000" height="1828" alt="Collage" src="https://github.com/user-attachments/assets/d581e205-e19a-462a-aa06-522b60162040" />
+
+
+[▶ تماشای ویدیوی معرفی و آموزشی](https://nassami1.github.io/dictor-fa-site/)
+
+
 **Dictor-FA** is a completely **offline Persian and English dictation app for Windows 10/11 x64**, written in pure Rust. Hold a key, speak, release the key, and the recognized text is pasted into any focused text field — Notepad, Telegram, web browsers, ChatGPT, Obsidian, terminals, and more. It does not require Python, Electron, FFmpeg, a local server, a GPU, network access, or administrator rights.
+
+Dictor-FA یک برنامه‌ی دیکته فارسی و انگلیسی کاملاً آفلاین برای ویندوز ۱۰/۱۱ نسخه ۶۴ بیتی است که با زبان Rust خالص نوشته شده است. یک کلید را نگه دارید، صحبت کنید، کلید را رها کنید و متن شناسایی شده در هر فیلد متنی متمرکز - Notepad، Telegram، مرورگرهای وب، ChatGPT، Obsidian، ترمینال‌ها و موارد دیگر - جایگذاری می‌شود. این برنامه نیازی به پایتون، Electron، FFmpeg، سرور محلی، GPU، دسترسی به شبکه یا حقوق مدیر ندارد.
+
+مدل tinyasr (en-fa، Zipformer2، پارامترهای ۶۰M، int4) شامل علائم نگارشی و حروف بزرگ داخلی و Silero VAD در یک فایل اجرایی واحد با حجم تقریبی ۳۶ مگابایت تعبیه شده‌اند.
 
 The **[tinyasr](https://github.com/dkaraush/tinyasr) (`en-fa`, Zipformer2, 60M parameters, `int4`)** model, including built-in punctuation and capitalization, and **Silero VAD** are embedded in a single executable of approximately 36 MB.
 
@@ -26,6 +36,9 @@ The **[tinyasr](https://github.com/dkaraush/tinyasr) (`en-fa`, Zipformer2, 60M p
 - **Setup installer (recommended):** [`dictor-fa-setup-0.3.1.exe`](https://github.com/Nassami1/dictor-fa/releases/latest/download/dictor-fa-setup-0.3.1.exe) — installs per user into `%LOCALAPPDATA%\Programs\dictor-fa`, **without administrator rights**. It creates a Start Menu shortcut, offers an optional Desktop shortcut and an optional autostart task. Because the build is unsigned, Windows SmartScreen may display a warning: choose **More info → Run anyway**.
 - **Portable version:** [`dictor-fa.exe`](https://github.com/Nassami1/dictor-fa/releases/latest/download/dictor-fa.exe) — no installation, no DLL files, just run it. A mirror is available in this repository at [`dist/dictor-fa.exe`](dist/dictor-fa.exe).
 - **macOS:** This fork focuses on Windows. The macOS build can be produced from the upstream source (`sefga/dictor-tinyasr`); see [Build from source](#build-from-source).
+
+
+نصب‌کننده‌ی ست‌آپ (توصیه‌شده): dictor-fa-setup-0.3.1.exe — برای هر کاربر در %LOCALAPPDATA%\Programs\dictor-fa، بدون دسترسی مدیر، نصب می‌شود. این برنامه یک میانبر در منوی استارت ایجاد می‌کند، یک میانبر دسکتاپ اختیاری و یک وظیفه‌ی شروع خودکار اختیاری ارائه می‌دهد. از آنجایی که این نسخه امضا نشده است، Windows SmartScreen ممکن است هشداری را نمایش دهد: اطلاعات بیشتر → به هر حال اجرا را انتخاب کنید.
 
 **Running the app:** after downloading, simply launch the executable. No dependencies need to be installed because the Windows build uses a static CRT and does not require `VCRUNTIME140.dll`. Settings and user data are stored in `%APPDATA%\TinyASR-FA`. If the legacy `TinyASR Desktop` folder exists, it is migrated automatically on first launch. The application does not write files next to the executable.
 
