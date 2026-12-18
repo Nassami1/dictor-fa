@@ -9,9 +9,12 @@
 
  <img width="2000" height="1828" alt="Collage" src="https://github.com/user-attachments/assets/d581e205-e19a-462a-aa06-522b60162040" />
 
-
+# لینکهای مفید
 [▶ تماشای ویدیوی معرفی و آموزشی](https://nassami1.github.io/dictor-fa-site/)
 
+نسخهٔ مک این نرم‌افزار در دسترس است. برای دریافت فایل‌ها و راهنمای نصب، به بخش [Releases](https://github.com/payman21/dictor-fa/releases) مراجعه کنید.
+
+# Introduction
 
 **Dictor-FA** is a completely **offline Persian and English dictation app for Windows 10/11 x64**, written in pure Rust. Hold a key, speak, release the key, and the recognized text is pasted into any focused text field — Notepad, Telegram, web browsers, ChatGPT, Obsidian, terminals, and more. It does not require Python, Electron, FFmpeg, a local server, a GPU, network access, or administrator rights.
 
@@ -38,7 +41,14 @@ The **[tinyasr](https://github.com/dkaraush/tinyasr) (`en-fa`, Zipformer2, 60M p
 - **macOS:** This fork focuses on Windows. The macOS build can be produced from the upstream source (`sefga/dictor-tinyasr`); see [Build from source](#build-from-source).
 
 
-نصب‌کننده‌ی ست‌آپ (توصیه‌شده): dictor-fa-setup-0.3.1.exe — برای هر کاربر در  بدون دسترسی مدیر، نصب می‌شود. این برنامه یک میانبر در منوی استارت ایجاد می‌کند، یک میانبر دسکتاپ اختیاری و یک وظیفه‌ی شروع خودکار اختیاری ارائه می‌دهد. از آنجایی که این نسخه امضا نشده است، Windows SmartScreen ممکن است هشداری را نمایش دهد: اطلاعات بیشتر → به هر حال اجرا را انتخاب کنید.
+نصب‌کننده‌ی ست‌آپ (توصیه‌شده):   dictor-fa-setup-0.3.1.exe — برای هر کاربر در  بدون دسترسی مدیر، نصب می‌شود.
+این برنامه یک میانبر در منوی استارت ایجاد می‌کند، یک میانبر دسکتاپ اختیاری و یک وظیفه‌ی شروع خودکار اختیاری ارائه می‌دهد. از آنجایی که این نسخه امضا نشده است، Windows SmartScreen ممکن است هشداری را نمایش دهد: اطلاعات بیشتر → به هر حال اجرا را انتخاب کنید.
+
+
+برای دانلود، از این لینک استفاده کنید و اولین فایلِ فهرست را دانلود کنید:
+https://github.com/Nassami1/dictor-fa/releases/latest/download/dictor-fa-setup-0.3.1.exe
+
+ 
 
 **Running the app:** after downloading, simply launch the executable. No dependencies need to be installed because the Windows build uses a static CRT and does not require `VCRUNTIME140.dll`. Settings and user data are stored in `%APPDATA%\TinyASR-FA`. If the legacy `TinyASR Desktop` folder exists, it is migrated automatically on first launch. The application does not write files next to the executable.
 
